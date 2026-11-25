@@ -1,0 +1,32 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "bandkalender",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-11-01",
+	"assets": {
+		// The React app (built by Vite) is served as static assets.
+		// Unknown paths fall back to index.html; API and calendar feed go to the Worker first.
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api/*",
+			"/calendar/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "bandkalender",
+			// Created with `pnpm exec wrangler d1 create bandkalender` (region WEUR).
+			"database_id": "55949532-8266-4e35-93b5-738196ea2aa4",
+			"migrations_dir": "migrations"
+		}
+	],
+	"vars": {
+		// Shown in the header, login page, browser tab and calendar subscriptions.
+		// Override per deployment (GitHub variable APP_NAME in the deploy workflow) or locally in .dev.vars.
+		"APP_NAME": "Bandkalender"
+	},
+	"observability": {
+		"enabled": true
+	}
+}
