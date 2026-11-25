@@ -30,11 +30,31 @@ Log in, open the user menu → **Mitglieder** and add the other band members. Ea
 password (shown once) that they must change on first login. A custom domain can be attached later in the
 Cloudflare dashboard (Workers & Pages → bandkalender → Settings → Domains & Routes).
 
-## Updating
+If you forked this repo, your own D1 database gets its own `database_id`: replace the one in `wrangler.jsonc`.
+
+## GitHub: CI, deployment and updates
+
+| Workflow | When | What |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | every push and pull request | typecheck, tests (Workers runtime + local D1), build |
+| [`deploy.yml`](.github/workflows/deploy.yml) | every push to `main`, or manually | checks, D1 migrations, build, deploy to Cloudflare |
+| [`dependabot.yml`](.github/dependabot.yml) | weekly (Monday) | PRs for npm and GitHub Actions updates; minor/patch grouped |
+
+Set up once under **Settings → Secrets and variables → Actions**:
+
+- Secret `CLOUDFLARE_API_TOKEN`: create it at Cloudflare → *My Profile → API Tokens* from the template
+  **"Edit Cloudflare Workers"**, and add the permission **Account → D1 → Edit**.
+- Secret `CLOUDFLARE_ACCOUNT_ID`: shown in the Cloudflare dashboard (Workers & Pages overview, right side).
+- Variable `APP_NAME` (optional): the display name of your deployment, e.g. `Our Band Kalender`.
+  Without it, the default `Bandkalender` from `wrangler.jsonc` is used.
+
+Merging a Dependabot PR into `main` deploys it automatically, after CI has passed on the PR.
+
+## Updating manually
 
 ```bash
-pnpm db:migrate:remote   # only if there are new files in migrations/
-pnpm deploy:cf
+pnpm db:migrate:remote                        # only if there are new files in migrations/
+pnpm deploy:cf --var "APP_NAME:Our Band Kalender"   # without --var the default name is deployed
 ```
 
 ## Local development

@@ -1,0 +1,25 @@
+# Weekly dependency updates. Minor/patch npm updates are grouped into one PR to keep the noise low;
+# major updates get their own PRs. CI runs on every Dependabot PR.
+version: 2
+updates:
+  - package-ecosystem: npm # also covers pnpm (pnpm-lock.yaml)
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns:
+          - "*"
