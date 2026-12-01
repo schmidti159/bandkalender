@@ -1,11 +1,19 @@
-import type { DateClickArg } from "@fullcalendar/interaction";
-import type { EventClickArg, EventContentArg, EventInput as FcEventInput } from "@fullcalendar/core";
-import deLocale from "@fullcalendar/core/locales/de";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import interactionPlugin from "@fullcalendar/interaction";
-import listPlugin from "@fullcalendar/list";
-import FullCalendar from "@fullcalendar/react";
-import timeGridPlugin from "@fullcalendar/timegrid";
+import FullCalendar, {
+  type CalendarRef,
+  type DateClickInfo,
+  type EventClickInfo,
+  type EventDisplayInfo,
+  type EventInput as FcEventInput,
+} from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/react/daygrid";
+import interactionPlugin from "@fullcalendar/react/interaction";
+import listPlugin from "@fullcalendar/react/list";
+import deLocale from "@fullcalendar/react/locales/de";
+import classicThemePlugin from "@fullcalendar/react/themes/classic";
+import timeGridPlugin from "@fullcalendar/react/timegrid";
+import "@fullcalendar/react/skeleton.css";
+import "@fullcalendar/react/themes/classic/theme.css";
+import "@fullcalendar/react/themes/classic/palette.css";
 import AddIcon from "@mui/icons-material/Add";
 import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -109,16 +117,26 @@ function FilterSelect<T extends string>(props: {
   );
 }
 
-/** Year list rows: title plus status and location. */
-function listEventContent(arg: EventContentArg) {
+/** "19:00 - 22:00" (v7's own timeText reads "19:00–22:00 Uhr", too wide for the list's time column). */
+function listTime(start: Date | null, end: Date | null) {
+  const hm = (d: Date) => dayjs(d).format("HH:mm");
+  if (!start) return "";
+  return end ? `${hm(start)} - ${hm(end)}` : hm(start);
+}
+
+/** Year list rows: time, title, status and location. In v7 this replaces the whole row content, time included. */
+function listEventContent(arg: EventDisplayInfo) {
   const { location, status } = arg.event.extendedProps as { location: string | null; status: EventStatus };
   return (
-    <>
-      <span className="fc-list-event-title-text">{arg.event.title}</span>
-      {status === "TENTATIVE" && <span className="ev-meta"> · vorläufig</span>}
-      {status === "CANCELLED" && <span className="ev-meta"> · abgesagt</span>}
-      {location && <span className="ev-meta"> · {location}</span>}
-    </>
+    <span className="ev-row">
+      <span className="ev-time">{arg.event.allDay ? "Ganztägig" : listTime(arg.event.start, arg.event.end)}</span>
+      <span>
+        <span className={status === "CANCELLED" ? "ev-cancelled" : undefined}>{arg.event.title}</span>
+        {status === "TENTATIVE" && <span className="ev-meta"> · vorläufig</span>}
+        {status === "CANCELLED" && <span className="ev-meta"> · abgesagt</span>}
+        {location && <span className="ev-meta"> · {location}</span>}
+      </span>
+    </span>
   );
 }
 
@@ -137,7 +155,7 @@ export default function CalendarPage({ me }: { me: Me }) {
 
   // Version of the shared data the calendar currently shows (see worker/version.ts).
   const shownVersion = useRef<number | null>(null);
-  const calendarRef = useRef<FullCalendar>(null);
+  const calendarRef = useRef<CalendarRef>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -205,11 +223,10 @@ export default function CalendarPage({ me }: { me: Me }) {
           start: e.start,
           end: e.end,
           allDay: e.allDay,
-          backgroundColor: cancelled ? p.action.disabledBackground : (color?.main ?? p.background.paper),
-          borderColor: cancelled ? p.action.disabled : (color?.main ?? p.primary.main),
-          textColor: cancelled ? p.text.secondary : (color?.contrastText ?? p.primary.main),
-          classNames: [cancelled ? "ev-cancelled" : "", mine ? "" : "ev-open"],
-          extendedProps: { location: e.location, status: e.status },
+          // Unanswered events (no color) are drawn as a dashed primary outline by the "ev-open" styles below.
+          color: cancelled ? p.action.disabled : (color?.main ?? p.primary.main),
+          contrastColor: cancelled ? p.text.secondary : (color?.contrastText ?? p.primary.contrastText),
+          extendedProps: { location: e.location, status: e.status, open: !mine && !cancelled, cancelled },
         };
       });
   }, [events, statusFilter, rsvpFilter, isOpenForMe, me.id, theme.palette]);
@@ -229,45 +246,56 @@ export default function CalendarPage({ me }: { me: Me }) {
     setForm({ mode: "create", start, end: start.add(3, "hour"), allDay: false });
   }
 
-  function onDateClick(arg: DateClickArg) {
+  function onDateClick(arg: DateClickInfo) {
     createAt(dayjs(arg.date), !arg.allDay);
   }
 
-  function onEventClick(arg: EventClickArg) {
+  function onEventClick(arg: EventClickInfo) {
     arg.jsEvent.preventDefault();
     setSelectedId(arg.event.id);
   }
 
   return (
     <Container maxWidth="lg" sx={{ pt: 3, pb: 12 }}>
+      {/* FullCalendar v7 has no fixed fc-* classes: the class hooks below (eventClass, toolbarTitleClass, …) add
+          these "cal-*" classes, and the classic theme's colors come from its --fc-classic-* variables. */}
       <GlobalStyles
         styles={{
-          ".fc": {
-            "--fc-border-color": theme.palette.divider,
-            "--fc-page-bg-color": theme.palette.background.paper,
-            "--fc-neutral-bg-color": theme.palette.action.hover,
-            "--fc-list-event-hover-bg-color": theme.palette.action.hover,
-            "--fc-today-bg-color": alpha(theme.palette.primary.main, 0.08),
-            "--fc-button-text-color": theme.palette.primary.contrastText,
-            "--fc-button-bg-color": theme.palette.primary.main,
-            "--fc-button-border-color": theme.palette.primary.main,
-            "--fc-button-hover-bg-color": theme.palette.primary.dark,
-            "--fc-button-hover-border-color": theme.palette.primary.dark,
-            "--fc-button-active-bg-color": theme.palette.primary.dark,
-            "--fc-button-active-border-color": theme.palette.primary.dark,
+          ".cal": {
+            "--fc-classic-background": theme.palette.background.paper,
+            "--fc-classic-foreground": theme.palette.text.primary,
+            "--fc-classic-border": theme.palette.divider,
+            "--fc-classic-muted": theme.palette.action.hover,
+            "--fc-classic-faint": theme.palette.action.hover,
+            "--fc-classic-muted-foreground": theme.palette.text.secondary,
+            "--fc-classic-today": alpha(theme.palette.primary.main, 0.08),
+            "--fc-classic-highlight": alpha(theme.palette.primary.main, 0.16),
+            "--fc-classic-now": theme.palette.error.main,
+            "--fc-classic-primary": theme.palette.primary.main,
+            "--fc-classic-primary-foreground": theme.palette.primary.contrastText,
+            "--fc-classic-button": theme.palette.primary.main,
+            "--fc-classic-button-border": theme.palette.primary.main,
+            "--fc-classic-button-strong": theme.palette.primary.dark,
+            "--fc-classic-button-strong-border": theme.palette.primary.dark,
+            "--fc-classic-button-outline": alpha(theme.palette.primary.main, 0.5),
+            "--fc-classic-button-foreground": theme.palette.primary.contrastText,
             fontFamily: theme.typography.fontFamily,
           },
-          ".fc .fc-button": { textTransform: "none", borderRadius: 8, boxShadow: "none !important" },
-          ".fc .fc-toolbar-title": { fontSize: isMobile ? "1.1rem" : "1.4rem", fontWeight: 500 },
-          ".fc .fc-toolbar.fc-header-toolbar": { flexWrap: "wrap", gap: 8 },
-          ".fc .fc-event": { cursor: "pointer" },
-          ".fc .fc-daygrid-day, .fc .fc-timegrid-slot": { cursor: "copy" },
-          ".fc .fc-daygrid-event.ev-open, .fc .fc-timegrid-event.ev-open": { borderStyle: "dashed", borderWidth: 2 },
-          ".fc .ev-cancelled .fc-event-title, .fc .ev-cancelled .fc-list-event-title": {
-            textDecoration: "line-through",
+          ".cal .cal-button": { textTransform: "none", boxShadow: "none !important" },
+          ".cal .cal-title": { fontSize: isMobile ? "1.1rem" : "1.4rem", fontWeight: 500, margin: 0 },
+          ".cal .cal-toolbar": { flexWrap: "wrap", gap: 8 },
+          ".cal .cal-event": { cursor: "pointer" },
+          ".cal .cal-slot": { cursor: "copy" },
+          // The theme paints events from these two variables (set per event from `color`/`contrastColor`).
+          ".cal .cal-event.ev-open": {
+            "--fc-event-color": "transparent !important",
+            "--fc-event-contrast-color": `${theme.palette.primary.main} !important`,
+            border: `2px dashed ${theme.palette.primary.main} !important`,
           },
-          ".fc a": { color: "inherit", textDecoration: "none" },
-          ".fc .ev-meta": { color: theme.palette.text.secondary },
+          ".cal .ev-cancelled": { textDecoration: "line-through" },
+          ".cal .ev-meta": { color: theme.palette.text.secondary },
+          ".cal .ev-row": { display: "flex", gap: 16 },
+          ".cal .ev-time": { flex: "none", width: "7.5em", whiteSpace: "nowrap" },
         }}
       />
 
@@ -293,11 +321,23 @@ export default function CalendarPage({ me }: { me: Me }) {
         </Typography>
       </Stack>
 
-      <Paper variant="outlined" sx={{ p: { xs: 1, sm: 2 } }}>
+      <Paper variant="outlined" className="cal" sx={{ p: { xs: 1, sm: 2 } }}>
         <FullCalendar
           ref={calendarRef}
-          plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
+          plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, classicThemePlugin]}
           locale={deLocale}
+          colorScheme={theme.palette.mode}
+          toolbarClass="cal-toolbar"
+          toolbarTitleClass="cal-title"
+          buttonClass="cal-button"
+          dayCellClass="cal-slot"
+          slotLaneClass="cal-slot"
+          eventClass={(info) => {
+            const { open, cancelled } = info.event.extendedProps as { open: boolean; cancelled: boolean };
+            // Only in the grids: the year list shows a colored dot and strikes through just the title itself.
+            const grid = info.view.type !== "year";
+            return ["cal-event", grid && open ? "ev-open" : "", grid && cancelled ? "ev-cancelled" : ""].join(" ");
+          }}
           initialView={isMobile ? "year" : "dayGridMonth"}
           headerToolbar={
             isMobile
@@ -307,11 +347,15 @@ export default function CalendarPage({ me }: { me: Me }) {
           footerToolbar={isMobile ? { center: "timeGridWeek,dayGridMonth,year" } : undefined}
           // Own "Heute" button instead of the built-in "today": that one is disabled while today is anywhere in the
           // shown range, so after "<" in the year list (range still contains today) there was no way back to today.
-          customButtons={{ heute: { text: "Heute", hint: "Heute", click: () => calendarRef.current?.getApi().today() } }}
+          buttons={{
+            heute: { text: "Heute", hint: "Heute", click: () => calendarRef.current?.getApi().today() },
+            timeGridWeek: { text: "Woche" },
+            dayGridMonth: { text: "Monat" },
+            year: { text: "Jahr" },
+          }}
           viewHint={(buttonText: string) => `Ansicht: ${buttonText}`}
           views={{
-            dayGridMonth: { buttonText: "Monat", displayEventEnd: false },
-            timeGridWeek: { buttonText: "Woche" },
+            dayGridMonth: { displayEventEnd: false },
             // Jahr: all events from today on, for the next 12 months, as one list; prev/next shift it by a month.
             // The duration must be given in days: prev/next first round the current date down to the start of the
             // duration's unit (month/year) and then add the step, so with { years: 1 } or { months: 12 } "next"
@@ -321,7 +365,6 @@ export default function CalendarPage({ me }: { me: Me }) {
               duration: { days: 365 },
               dateAlignment: "day",
               dateIncrement: { months: 1 },
-              buttonText: "Jahr",
               titleFormat: { day: "numeric", month: "short", year: "numeric" },
               eventContent: listEventContent,
             },
