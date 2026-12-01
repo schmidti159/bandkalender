@@ -109,7 +109,7 @@ function FilterSelect<T extends string>(props: {
   );
 }
 
-/** Agenda rows: title plus status and location. */
+/** Year list rows: title plus status and location. */
 function listEventContent(arg: EventContentArg) {
   const { location, status } = arg.event.extendedProps as { location: string | null; status: EventStatus };
   return (
@@ -298,30 +298,30 @@ export default function CalendarPage({ me }: { me: Me }) {
           ref={calendarRef}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
           locale={deLocale}
-          initialView={isMobile ? "agenda" : "dayGridMonth"}
+          initialView={isMobile ? "year" : "dayGridMonth"}
           headerToolbar={
             isMobile
               ? { left: "prev,next", center: "title", right: "heute" }
-              : { left: "prev,next heute", center: "title", right: "dayGridMonth,timeGridWeek,agenda" }
+              : { left: "prev,next heute", center: "title", right: "timeGridWeek,dayGridMonth,year" }
           }
-          footerToolbar={isMobile ? { center: "dayGridMonth,timeGridWeek,agenda" } : undefined}
+          footerToolbar={isMobile ? { center: "timeGridWeek,dayGridMonth,year" } : undefined}
           // Own "Heute" button instead of the built-in "today": that one is disabled while today is anywhere in the
-          // shown range, so after "<" in the agenda (range still contains today) there was no way back to today.
+          // shown range, so after "<" in the year list (range still contains today) there was no way back to today.
           customButtons={{ heute: { text: "Heute", hint: "Heute", click: () => calendarRef.current?.getApi().today() } }}
           viewHint={(buttonText: string) => `Ansicht: ${buttonText}`}
           views={{
             dayGridMonth: { buttonText: "Monat", displayEventEnd: false },
             timeGridWeek: { buttonText: "Woche" },
-            // Agenda: all events from today on, for the next 12 months, as one list; prev/next shift it by a month.
+            // Jahr: all events from today on, for the next 12 months, as one list; prev/next shift it by a month.
             // The duration must be given in days: prev/next first round the current date down to the start of the
             // duration's unit (month/year) and then add the step, so with { years: 1 } or { months: 12 } "next"
             // landed before the current start and the list wandered into the past.
-            agenda: {
+            year: {
               type: "list",
               duration: { days: 365 },
               dateAlignment: "day",
               dateIncrement: { months: 1 },
-              buttonText: "Agenda",
+              buttonText: "Jahr",
               titleFormat: { day: "numeric", month: "short", year: "numeric" },
               eventContent: listEventContent,
             },
