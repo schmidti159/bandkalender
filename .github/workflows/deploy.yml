@@ -1,4 +1,5 @@
-# Deploys to Cloudflare on every push to main (and on demand): checks, D1 migrations, build, deploy.
+# Deploys to Cloudflare once CI has passed for a push to main (and on demand): D1 migrations, build, deploy.
+# A manual run (Actions → Deploy → Run workflow) deploys the latest main and runs the checks itself.
 #
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   API token with "Workers Scripts: Edit" and "D1: Edit" for the account
@@ -8,7 +9,9 @@
 name: Deploy
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -22,6 +25,10 @@ concurrency:
 
 jobs:
   deploy:
+    # After CI: only when CI passed, and only for pushes to main (not for pull requests from a branch named main).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -31,7 +38,11 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       APP_NAME: ${{ vars.APP_NAME }}
     steps:
+      # Deploy exactly the commit CI tested (a manual run uses the latest main). An older commit can't be deployed
+      # after a newer one: CI cancels its run for main when a newer push arrives, and cancelled runs don't deploy.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: pnpm/action-setup@v6
 
@@ -42,10 +53,13 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # After CI these already passed; a manual run checks them here.
       - name: Typecheck
+        if: github.event_name == 'workflow_dispatch'
         run: pnpm typecheck
 
       - name: Test
+        if: github.event_name == 'workflow_dispatch'
         run: pnpm test
 
       - name: Check Cloudflare credentials

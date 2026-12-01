@@ -37,10 +37,11 @@ If you forked this repo, your own D1 database gets its own `database_id`: replac
 | Workflow | When | What |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | every push and pull request | typecheck, tests (Workers runtime + local D1), build |
-| [`deploy.yml`](.github/workflows/deploy.yml) | every push to `main`, or manually | checks, D1 migrations, build, deploy to Cloudflare |
-| [`dependabot.yml`](.github/dependabot.yml) | weekly (Monday) | PRs for npm and GitHub Actions updates; minor/patch grouped |
+| [`deploy.yml`](.github/workflows/deploy.yml) | after CI passed for a push to `main`, or manually | D1 migrations, build, deploy to Cloudflare (a manual run also runs the checks) |
+| [`dependabot.yml`](.github/dependabot.yml) | weekly (Monday) | PRs for npm and GitHub Actions updates: all minor/patch updates in one PR; major updates per package, or per package family (e.g. all `@mui/*`) where versions must move together |
 
-Set up once under **Settings → Secrets and variables → Actions**:
+Set up once under **Settings → Environments → `production`** (create it; under *Deployment branches and tags* allow
+only `main`). Environment secrets are only visible to the deploy job; repository secrets work too.
 
 - Secret `CLOUDFLARE_API_TOKEN`: create it at Cloudflare → *My Profile → API Tokens* from the template
   **"Edit Cloudflare Workers"**, and add the permission **Account → D1 → Edit**.
@@ -48,7 +49,7 @@ Set up once under **Settings → Secrets and variables → Actions**:
 - Variable `APP_NAME` (optional): the display name of your deployment, e.g. `Our Band Kalender`.
   Without it, the default `Bandkalender` from `wrangler.jsonc` is used.
 
-Merging a Dependabot PR into `main` deploys it automatically, after CI has passed on the PR.
+Merging a PR (e.g. from Dependabot) into `main` deploys it automatically once CI has passed on `main`. If CI fails, nothing is deployed.
 
 ## Updating manually
 

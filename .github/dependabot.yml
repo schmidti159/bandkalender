@@ -1,5 +1,6 @@
-# Weekly dependency updates. Minor/patch npm updates are grouped into one PR to keep the noise low;
-# major updates get their own PRs. CI runs on every Dependabot PR.
+# Weekly dependency updates. Minor/patch npm updates are grouped into one PR to keep the noise low.
+# Major updates are offered too: one PR per package, except for package families whose versions have to move
+# together (a lone major bump of one of them breaks the build). CI runs on every Dependabot PR.
 version: 2
 updates:
   - package-ecosystem: npm # also covers pnpm (pnpm-lock.yaml)
@@ -9,6 +10,19 @@ updates:
       day: monday
     open-pull-requests-limit: 10
     groups:
+      # Groups are matched in order; a package goes into the first group that fits.
+      mui-major:
+        patterns: ["@mui/*", "@emotion/*"]
+        update-types: [major]
+      react-major:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+        update-types: [major]
+      vite-major:
+        patterns: ["vite", "@vitejs/*", "@cloudflare/vite-plugin"]
+        update-types: [major]
+      vitest-major:
+        patterns: ["vitest", "@cloudflare/vitest-plugin"]
+        update-types: [major]
       minor-and-patch:
         update-types:
           - minor
