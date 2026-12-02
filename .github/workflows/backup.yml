@@ -51,6 +51,31 @@ jobs:
             exit 1
           fi
 
+      # Fails early with a readable reason if BACKUP_DEPLOY_KEY is not a usable private key (ssh would only say
+      # "error in libcrypto"). Prints only the key's shape and fingerprint, never the key itself. Compare the
+      # fingerprint with the one shown for the deploy key in the backup repo (Settings → Deploy keys).
+      - name: Check deploy key
+        env:
+          BACKUP_DEPLOY_KEY: ${{ secrets.BACKUP_DEPLOY_KEY }}
+        run: |
+          key="$RUNNER_TEMP/deploy-key"
+          printf '%s\n' "$BACKUP_DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          yesno() { if "$@"; then echo yes; else echo no; fi; }
+          echo "lines: $(wc -l < "$key")"
+          echo "BEGIN OPENSSH PRIVATE KEY line: $(yesno grep -q -- '-----BEGIN OPENSSH PRIVATE KEY-----' "$key")"
+          echo "END OPENSSH PRIVATE KEY line:   $(yesno grep -q -- '-----END OPENSSH PRIVATE KEY-----' "$key")"
+          echo "Windows line endings (CR):      $(yesno grep -q $'\r' "$key")"
+          echo "looks like a public key:        $(yesno grep -q '^ssh-' "$key")"
+          if ssh-keygen -y -f "$key" > "$key.pub" 2> /dev/null; then
+            echo "valid private key, fingerprint: $(ssh-keygen -l -f "$key.pub")"
+            rm -f "$key" "$key.pub"
+          else
+            rm -f "$key" "$key.pub"
+            echo "::error::BACKUP_DEPLOY_KEY is not a valid private SSH key: paste the whole private key file (pbcopy < backup-deploy-key), including the BEGIN/END lines. If the secret exists both in the environment 'production' and repository-wide, the environment one wins."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
