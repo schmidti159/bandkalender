@@ -9,6 +9,7 @@
 #   secret   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   (same as for deploying)
 #   secret   BACKUP_DEPLOY_KEY      private SSH key; its public key is a deploy key with write access on the backup repo
 #   variable BACKUP_AGE_RECIPIENT   age public key(s) ("age1…"), several separated by spaces or new lines
+#                                   (a secret with that name works too)
 #   variable BACKUP_REPO            optional, default "<this repo>-backups"
 name: Backup
 
@@ -33,7 +34,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      # A variable is the natural place for a public key; a secret of the same name works too.
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT || secrets.BACKUP_AGE_RECIPIENT }}
       BACKUP_REPO: ${{ vars.BACKUP_REPO || format('{0}-backups', github.repository) }}
       HAS_DEPLOY_KEY: ${{ secrets.BACKUP_DEPLOY_KEY != '' }}
     steps:
@@ -43,7 +45,7 @@ jobs:
           [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing secret:CLOUDFLARE_API_TOKEN"
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing secret:CLOUDFLARE_ACCOUNT_ID"
           [ "$HAS_DEPLOY_KEY" = "true" ] || missing="$missing secret:BACKUP_DEPLOY_KEY"
-          [ -n "$BACKUP_AGE_RECIPIENT" ] || missing="$missing variable:BACKUP_AGE_RECIPIENT"
+          [ -n "$BACKUP_AGE_RECIPIENT" ] || missing="$missing variable-or-secret:BACKUP_AGE_RECIPIENT"
           if [ -n "$missing" ]; then
             echo "::error::Backup is not set up, missing:$missing (see README, section Backups)."
             exit 1
