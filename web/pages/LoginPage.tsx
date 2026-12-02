@@ -10,6 +10,7 @@ import { type FormEvent, useState } from "react";
 import type { Me } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import ThemeToggle from "../components/ThemeToggle";
+import PasswordField from "../components/PasswordField";
 
 export default function LoginPage({ appName, onLogin }: { appName: string; onLogin: (me: Me) => void }) {
   const [username, setUsername] = useState("");
@@ -57,9 +58,8 @@ export default function LoginPage({ appName, onLogin }: { appName: string; onLog
             autoFocus
             required
           />
-          <TextField
+          <PasswordField
             label="Passwort"
-            type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"

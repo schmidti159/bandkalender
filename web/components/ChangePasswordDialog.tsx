@@ -5,10 +5,10 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import { type FormEvent, useEffect, useState } from "react";
 import { MIN_PASSWORD_LENGTH, type Me } from "../../shared/types";
 import { api, errorMessage } from "../api";
+import PasswordField from "./PasswordField";
 
 interface Props {
   open: boolean;
@@ -72,27 +72,24 @@ export default function ChangePasswordDialog({ open, forced, onClose, onChanged,
               </Alert>
             )}
             {error && <Alert severity="error">{error}</Alert>}
-            <TextField
+            <PasswordField
               label={forced ? "Bisheriges Passwort" : "Aktuelles Passwort"}
-              type="password"
               value={current}
               onChange={(e) => setCurrent(e.target.value)}
               autoComplete="current-password"
               required
               autoFocus
             />
-            <TextField
+            <PasswordField
               label="Neues Passwort"
-              type="password"
               value={next}
               onChange={(e) => setNext(e.target.value)}
               autoComplete="new-password"
               helperText={`Mindestens ${MIN_PASSWORD_LENGTH} Zeichen`}
               required
             />
-            <TextField
+            <PasswordField
               label="Neues Passwort wiederholen"
-              type="password"
               value={repeat}
               onChange={(e) => setRepeat(e.target.value)}
               autoComplete="new-password"
