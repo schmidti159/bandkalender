@@ -15,6 +15,15 @@ describe("config", () => {
   });
 });
 
+describe("health", () => {
+  it("answers without a session once the database responds", async () => {
+    const res = await call("/api/health");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
 describe("auth", () => {
   it("rejects API calls without a session", async () => {
     expect((await call("/api/me")).status).toBe(401);

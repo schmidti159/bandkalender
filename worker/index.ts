@@ -14,6 +14,11 @@ const api = new Hono<AppEnv>();
 api.use(requireJson);
 // Public endpoints are registered before requireAuth, so they work without a session.
 api.get("/config", (c) => c.json({ appName: appName(c.env) }));
+// For uptime monitoring: 200 only if the Worker runs and the database answers. Reveals nothing about the data.
+api.get("/health", async (c) => {
+  await c.env.DB.prepare("SELECT 1").first();
+  return c.json({ ok: true }, 200, { "Cache-Control": "no-store" });
+});
 registerAuthRoutes(api);
 api.use(requireAuth);
 api.use(bumpVersionOnChange);

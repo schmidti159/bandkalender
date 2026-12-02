@@ -1,0 +1,67 @@
+# Merges Dependabot's minor/patch npm updates once CI (typecheck, tests, build, browser smoke test) passed on the
+# PR, then starts the deployment. Major updates and GitHub Actions updates stay for a human to review and merge.
+#
+# Why the deployment is started explicitly: a merge done with the workflow's own GITHUB_TOKEN does not trigger other
+# workflows, so neither CI on main nor the deploy after it would run. A manually started ("workflow_dispatch")
+# deploy is the exception, and that path runs all checks on the merged main itself before deploying.
+# GitHub Actions updates change workflow files, which the GITHUB_TOKEN may not merge; they come monthly instead.
+name: Dependabot auto-merge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: dependabot-automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # This workflow never checks out or runs the PR's code; it only reads metadata and merges via the API.
+      - name: Merge if it is a minor/patch npm update
+        id: merge
+        run: |
+          pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open --json number,headRefOid,author \
+            --jq "map(select(.headRefOid == \"$HEAD_SHA\" and .author.login == \"app/dependabot\")) | .[0].number // empty")
+          if [ -z "$pr" ]; then
+            echo "No open Dependabot PR at $HEAD_SHA (already merged, closed or updated since)."; exit 0
+          fi
+          echo "PR #$pr"
+
+          if gh pr view "$pr" --repo "$REPO" --json files --jq '.files[].path' | grep -q '^\.github/'; then
+            echo "Changes GitHub workflows: left for manual review."; exit 0
+          fi
+
+          # Dependabot lists every updated package with its update type in the commit message.
+          messages=$(gh pr view "$pr" --repo "$REPO" --json commits --jq '.commits[] | .messageHeadline + "\n" + .messageBody')
+          types=$(printf '%s\n' "$messages" | grep -o 'update-type: version-update:semver-[a-z]*' | sort -u || true)
+          echo "Update types: $(echo $types)"
+          if [ -z "$types" ] || printf '%s\n' "$types" | grep -q 'semver-major'; then
+            echo "Major (or unknown) update: left for manual review."; exit 0
+          fi
+
+          gh pr merge "$pr" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+          echo "Merged #$pr ($(echo $types))" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy
+        if: steps.merge.outputs.merged == 'true'
+        run: gh workflow run deploy.yml --repo "$REPO" --ref main

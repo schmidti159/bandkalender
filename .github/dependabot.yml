@@ -1,6 +1,8 @@
 # Weekly dependency updates. Minor/patch npm updates are grouped into one PR to keep the noise low.
 # Major updates are offered too: one PR per package, except for package families whose versions have to move
-# together (a lone major bump of one of them breaks the build). CI runs on every Dependabot PR.
+# together (a lone major bump of one of them breaks the build). CI runs on every Dependabot PR, and minor/patch npm
+# updates are merged and deployed automatically once it passes (.github/workflows/dependabot-automerge.yml).
+# GitHub Actions updates can't be merged automatically (they change workflow files), so they come monthly.
 version: 2
 updates:
   - package-ecosystem: npm # also covers pnpm (pnpm-lock.yaml)
@@ -31,8 +33,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     groups:
       actions:
         patterns:

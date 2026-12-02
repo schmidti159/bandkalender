@@ -1,0 +1,67 @@
+# Keeps an eye on the live app without anyone looking:
+#   - every hour: is the app up and does its database answer (GET /api/health)?
+#   - every Monday: is the Cloudflare API token still valid, and for how long? Deploys and backups stop working
+#     when it expires, so the run fails 30 days before that.
+# A failing scheduled run makes GitHub send an email (to whoever last changed this file's schedule).
+name: Monitor
+
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly: uptime
+    - cron: "41 6 * * 1" # Mondays 06:41 UTC: API token
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Repository variable APP_URL overrides the default (e.g. for a fork or a new domain).
+      APP_URL: ${{ vars.APP_URL || 'https://heylight-bamberg.de' }}
+    steps:
+      - name: Check /api/health
+        run: |
+          url="${APP_URL%/}/api/health"
+          # Retries ride out short blips; only a real outage of a minute or more fails the run.
+          if body=$(curl --silent --show-error --fail --max-time 20 --retry 3 --retry-delay 20 --retry-all-errors "$url"); then
+            if [ "$body" = '{"ok":true}' ]; then echo "OK: $url"; exit 0; fi
+            echo "::error::$url answered, but not with {\"ok\":true}: $body"
+          else
+            echo "::error::$url is not reachable or returned an error (see above)."
+          fi
+          exit 1
+
+  api-token:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '41 6 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      WARN_DAYS: 30
+    steps:
+      - name: Check Cloudflare API token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::Secret CLOUDFLARE_API_TOKEN is not set."; exit 1; fi
+          res=$(curl --silent --max-time 20 --retry 3 --retry-all-errors \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)
+          status=$(jq -r '.result.status // empty' <<< "$res")
+          expires=$(jq -r '.result.expires_on // empty' <<< "$res")
+          if [ "$status" != "active" ]; then
+            echo "::error::Cloudflare API token is not active (status: ${status:-unknown}). Deploys and backups will fail: create a new token (README) and update the secret CLOUDFLARE_API_TOKEN."
+            jq -c '.errors' <<< "$res" || true
+            exit 1
+          fi
+          if [ -z "$expires" ]; then echo "Token is active and has no expiry date."; exit 0; fi
+          days=$(( ( $(date -d "$expires" +%s) - $(date +%s) ) / 86400 ))
+          echo "Token is active, expires on $expires (in $days days)."
+          echo "Cloudflare API token expires on $expires (in $days days)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$days" -lt "$WARN_DAYS" ]; then
+            echo "::error::The Cloudflare API token expires in $days days ($expires). Roll it in Cloudflare (My Profile → API Tokens → … → Roll) or create a new one, and update the secret CLOUDFLARE_API_TOKEN in the environment 'production'."
+            exit 1
+          fi
