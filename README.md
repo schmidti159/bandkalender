@@ -38,6 +38,7 @@ If you forked this repo, your own D1 database gets its own `database_id`: replac
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | every push and pull request | typecheck, tests (Workers runtime + local D1), build |
 | [`deploy.yml`](.github/workflows/deploy.yml) | after CI passed for a push to `main`, or manually | D1 migrations, build, deploy to Cloudflare (a manual run also runs the checks) |
+| [`backup.yml`](.github/workflows/backup.yml) | weekly (Monday night), or manually | encrypted database backup into a private repo, see [Backups](#backups) |
 | [`dependabot.yml`](.github/dependabot.yml) | weekly (Monday) | PRs for npm and GitHub Actions updates: all minor/patch updates in one PR; major updates per package, or per package family (e.g. all `@mui/*`) where versions must move together |
 
 Set up once under **Settings → Environments → `production`** (create it; under *Deployment branches and tags* allow
@@ -96,6 +97,46 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   last 90 days onward, each member's answer as `ATTENDEE;PARTSTAT=…`, and your own answer in the description.
   The link can be regenerated, which invalidates the old one.
 
+## Backups
+
+[`backup.yml`](.github/workflows/backup.yml) exports the D1 database every Monday night, encrypts it with
+[age](https://age-encryption.org) and commits it to a separate **private** GitHub repository. The dump is never
+stored unencrypted: it contains every member's calendar link and the password hashes, and this repo is public.
+The private key lives only with you (e.g. in your password manager), so the backups stay readable even if you lose
+access to the Cloudflare account, and useless to anyone who gets hold of the backup repo.
+
+**Set up once** (needs `age`: `brew install age`, or see age-encryption.org):
+
+1. Create a private repository `<this repo>-backups` (e.g. `schmidti159/bandkalender-backups`), initialized with a
+   README. Another name works too: set the variable `BACKUP_REPO` to `owner/name`.
+2. Create the encryption key: `age-keygen -o bandkalender-backup-key.txt`. Put the file (or its content) into your
+   password manager and delete it from disk. The line `# public key: age1…` is the public key.
+3. In this repo under **Settings → Environments → `production`**, add the variable `BACKUP_AGE_RECIPIENT` with that
+   public key `age1…`. Several keys (e.g. a second band member's) can be listed separated by spaces; each of them
+   can decrypt.
+4. Create an SSH key for pushing: `ssh-keygen -t ed25519 -N "" -C bandkalender-backup -f backup-deploy-key`.
+   - In the **backup** repo under *Settings → Deploy keys → Add deploy key*: paste `backup-deploy-key.pub`, tick
+     **Allow write access**.
+   - In **this** repo under *Settings → Environments → `production`*: add the secret `BACKUP_DEPLOY_KEY` with the
+     content of `backup-deploy-key` (the private key). Then delete both files.
+5. Run it once by hand: *Actions → Backup → Run workflow*. A file `YYYY/bandkalender-<date>.sql.age` appears in
+   the backup repo. If something is missing, the run fails and says what.
+
+GitHub emails you when a scheduled run fails. In a public repo, GitHub pauses scheduled workflows after 60 days
+without any commit; the workflow page then shows a button to re-enable it.
+
+**Restore** (works with a brand-new Cloudflare account):
+
+```bash
+age -d -i bandkalender-backup-key.txt -o backup.sql 2026/bandkalender-<date>.sql.age
+pnpm exec wrangler d1 create bandkalender          # new, empty database → put its database_id into wrangler.jsonc
+pnpm exec wrangler d1 execute bandkalender --remote --file backup.sql
+pnpm deploy:cf
+```
+
+Restore into an **empty** database and don't run the migrations first: the dump contains the tables and the list of
+applied migrations. Logins and calendar links keep working; only the address changes if the domain changes.
+
 ## Operations
 
 - **Free plan limits** (100,000 requests/day, 5 GB D1) are far beyond what a band needs.
@@ -103,8 +144,8 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   If logins fail with *"Worker exceeded resource limits"* (error 1102), switch to the Workers Paid plan
   ($5/month) or lower `PASSWORD_ITERATIONS` in `worker/crypto.ts` and `scripts/lib.mjs` (existing passwords
   are re-hashed automatically on the next login).
-- **Backups:** `pnpm exec wrangler d1 export bandkalender --remote --output backup.sql`. D1 also keeps 30 days
-  of point-in-time history ("Time Travel").
+- **Backups:** see [Backups](#backups). D1 also keeps 30 days of point-in-time history ("Time Travel"), which
+  only helps as long as you can log in to Cloudflare.
 - **Logs:** Cloudflare dashboard → Workers & Pages → bandkalender → Observability.
 - **Maintenance:** the deployed Worker keeps working without dependency updates; `compatibility_date` in
   `wrangler.jsonc` pins the runtime behaviour.

@@ -1,0 +1,96 @@
+# Weekly backup of the D1 database to a private GitHub repository, encrypted with age.
+#
+# The repo with the code is public and the dump contains the members' calendar links and password hashes, so the
+# dump is only ever stored encrypted: anyone can read the public key, but only the holder of the private key (kept
+# outside GitHub and Cloudflare, e.g. in a password manager) can decrypt it. That way a backup survives losing
+# access to the Cloudflare account. How to set it up and restore: README, section "Backups".
+#
+# Needs (Settings → Environments → production, or repository-wide):
+#   secret   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   (same as for deploying)
+#   secret   BACKUP_DEPLOY_KEY      private SSH key; its public key is a deploy key with write access on the backup repo
+#   variable BACKUP_AGE_RECIPIENT   age public key(s) ("age1…"), several separated by spaces or new lines
+#   variable BACKUP_REPO            optional, default "<this repo>-backups"
+name: Backup
+
+on:
+  schedule:
+    - cron: "23 3 * * 1" # Mondays 03:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      BACKUP_REPO: ${{ vars.BACKUP_REPO || format('{0}-backups', github.repository) }}
+      HAS_DEPLOY_KEY: ${{ secrets.BACKUP_DEPLOY_KEY != '' }}
+    steps:
+      - name: Check configuration
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing secret:CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing secret:CLOUDFLARE_ACCOUNT_ID"
+          [ "$HAS_DEPLOY_KEY" = "true" ] || missing="$missing secret:BACKUP_DEPLOY_KEY"
+          [ -n "$BACKUP_AGE_RECIPIENT" ] || missing="$missing variable:BACKUP_AGE_RECIPIENT"
+          if [ -n "$missing" ]; then
+            echo "::error::Backup is not set up, missing:$missing (see README, section Backups)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      # The plain dump only ever exists in the runner's temp dir, which is thrown away after the job.
+      - name: Export and encrypt
+        run: |
+          name="bandkalender-$(date -u +%Y-%m-%dT%H%M%SZ).sql.age"
+          pnpm exec wrangler d1 export DB --remote --output "$RUNNER_TEMP/dump.sql"
+          recipients=()
+          for r in $BACKUP_AGE_RECIPIENT; do recipients+=(--recipient "$r"); done
+          age "${recipients[@]}" --output "$RUNNER_TEMP/$name" "$RUNNER_TEMP/dump.sql"
+          echo "Tables: $(grep -c '^CREATE TABLE' "$RUNNER_TEMP/dump.sql"), size: $(wc -c < "$RUNNER_TEMP/dump.sql") bytes"
+          rm "$RUNNER_TEMP/dump.sql"
+          echo "BACKUP_FILE=$name" >> "$GITHUB_ENV"
+
+      - name: Check out backup repository
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.BACKUP_REPO }}
+          ssh-key: ${{ secrets.BACKUP_DEPLOY_KEY }}
+          path: backup-repo
+
+      - name: Push backup
+        working-directory: backup-repo
+        run: |
+          dir="$(date -u +%Y)"
+          mkdir -p "$dir"
+          mv "$RUNNER_TEMP/$BACKUP_FILE" "$dir/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dir/$BACKUP_FILE"
+          git commit --quiet -m "Backup $BACKUP_FILE"
+          git push --quiet
+          echo "Saved $dir/$BACKUP_FILE in $BACKUP_REPO" >> "$GITHUB_STEP_SUMMARY"
