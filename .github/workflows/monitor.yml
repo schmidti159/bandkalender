@@ -7,7 +7,7 @@ name: Monitor
 
 on:
   schedule:
-    - cron: "17 * * * *" # hourly: uptime
+    - cron: "47 * * * *" # hourly: uptime
     - cron: "41 6 * * 1" # Mondays 06:41 UTC: API token
   workflow_dispatch:
 
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   uptime:
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 * * * *'
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '47 * * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
