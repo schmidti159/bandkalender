@@ -4,8 +4,9 @@ import { expect, test } from "@playwright/test";
 const USER = "admin";
 const PASSWORD = "dev-passwort-123";
 
-test("log in, create, view and delete an event", async ({ page }) => {
-  const title = `Smoke-Test ${Date.now()}`;
+test("log in, create, view, link and delete an event", async ({ page }, testInfo) => {
+  // Unique per run and project: desktop and mobile run in parallel against the same database.
+  const title = `Smoke-Test ${testInfo.project.name} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
   // Login, with the show-password button.
   await page.goto("/");
@@ -29,10 +30,22 @@ test("log in, create, view and delete an event", async ({ page }) => {
   const details = page.getByRole("dialog", { name: title });
   await expect(details).toBeVisible();
 
-  // Browser back closes the dialog and stays in the app.
+  // While the details are open, the address is the event's direct link.
+  await expect(page).toHaveURL(/\?termin=[^&]+$/);
+  const link = page.url();
+
+  // Browser back closes the dialog, stays in the app and brings back the plain address.
   await page.goBack();
   await expect(details).toBeHidden();
   await expect(page.getByRole("tab", { name: "Ansicht: Jahr" })).toBeVisible();
+  expect(new URL(page.url()).search).toBe("");
+
+  // Opening the direct link shows the event; closing it leaves the plain address.
+  await page.goto(link);
+  await expect(details).toBeVisible();
+  await details.getByRole("button", { name: "Schließen" }).click();
+  await expect(details).toBeHidden();
+  await expect(page).toHaveURL((url) => url.search === "");
 
   // The year list shows the event with its time.
   await page.getByRole("tab", { name: "Ansicht: Jahr" }).click();
@@ -45,4 +58,8 @@ test("log in, create, view and delete an event", async ({ page }) => {
   await page.getByRole("dialog", { name: title }).getByRole("button", { name: "Löschen" }).click();
   await page.getByRole("dialog", { name: "Termin löschen?" }).getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText(title)).toHaveCount(0);
+
+  // The link of a deleted event says so instead of failing silently.
+  await page.goto(link);
+  await expect(page.getByText("Termin nicht gefunden")).toBeVisible();
 });

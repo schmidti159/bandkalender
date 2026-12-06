@@ -24,6 +24,7 @@ import { useTheme } from "@mui/material/styles";
 import { useEffect, useState } from "react";
 import type { CalendarEvent, Me, Member, RsvpStatus } from "../../shared/types";
 import { api, errorMessage } from "../api";
+import { eventUrl } from "../eventLink";
 import { RSVP_COLOR, RSVP_GROUP_LABEL, RSVP_LABEL, STATUS_LABEL, formatEventRange } from "../format";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -99,7 +100,14 @@ export default function EventDetailsDialog({
 
   return (
     <>
-      <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
+      <Dialog
+        open
+        onClose={onClose}
+        fullWidth
+        maxWidth="sm"
+        fullScreen={fullScreen}
+        historyUrl={eventUrl(event.id)}
+      >
         <DialogTitle sx={{ pr: 2 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <Box

@@ -99,8 +99,11 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   next login.
 - **Events** use iCalendar (RFC 5545) fields: summary, description, location, URL, start/end, all-day,
   status (confirmed/tentative/cancelled), categories, sequence. Every member may edit and delete events.
+- **Direct links:** while an event's details are open, the address bar shows its link (`/?termin=<id>`), so it can
+  be shared with the browser's own share/copy function. Opening the link (after logging in) shows the event.
 - **ICS feed:** each member has a secret URL (user menu → *Kalender abonnieren*). It contains events from the
-  last 90 days onward, each member's answer as `ATTENDEE;PARTSTAT=…`, and your own answer in the description.
+  last 90 days onward, each member's answer as `ATTENDEE;PARTSTAT=…`, and in the description your own answer and
+  the event's direct link.
   The link can be regenerated, which invalidates the old one.
 
 ## Backups

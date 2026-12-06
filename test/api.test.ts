@@ -330,6 +330,7 @@ describe("ICS feed", () => {
     const vevent = comp.getFirstSubcomponent("vevent")!;
     expect(vevent.getFirstPropertyValue("summary")).toBe("Bandprobe");
     expect(String(vevent.getFirstPropertyValue("description"))).toContain("Deine Antwort: Vielleicht");
+    expect(String(vevent.getFirstPropertyValue("description"))).toContain(`/?termin=${event.id}`);
     const partstats = vevent.getAllProperties("attendee").map((p) => p.getParameter("partstat"));
     expect(partstats.sort()).toEqual(["NEEDS-ACTION", "TENTATIVE"]);
 

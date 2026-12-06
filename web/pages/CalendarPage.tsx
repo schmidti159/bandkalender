@@ -43,6 +43,7 @@ import type { CalendarEvent, EventStatus, Me, Member, RsvpStatus } from "../../s
 import { api, errorMessage } from "../api";
 import DuplicateDialog from "../components/DuplicateDialog";
 import EventDetailsDialog from "../components/EventDetailsDialog";
+import { clearEventIdFromUrl, eventIdFromUrl } from "../eventLink";
 import EventFormDialog, { type EventFormState } from "../components/EventFormDialog";
 import { RSVP_LABEL, STATUS_LABEL, isUpcoming } from "../format";
 
@@ -156,6 +157,8 @@ export default function CalendarPage({ me }: { me: Me }) {
   // Version of the shared data the calendar currently shows (see worker/version.ts).
   const shownVersion = useRef<number | null>(null);
   const calendarRef = useRef<CalendarRef>(null);
+  // Direct link the page was opened with (?termin=<id>, see eventLink.ts): shown once the events are loaded.
+  const linkedEventId = useRef(eventIdFromUrl());
 
   const reload = useCallback(async () => {
     try {
@@ -166,6 +169,19 @@ export default function CalendarPage({ me }: { me: Me }) {
       setEvents(ev);
       setMembers(mem);
       setError(null);
+      const linked = linkedEventId.current;
+      if (linked) {
+        linkedEventId.current = null;
+        // The page's own entry goes back to the plain address; the details dialog shows the link while it is open.
+        clearEventIdFromUrl();
+        const event = ev.find((e) => e.id === linked);
+        if (event) {
+          calendarRef.current?.getApi().gotoDate(event.start);
+          setSelectedId(event.id);
+        } else {
+          setNotice("Termin nicht gefunden – vielleicht wurde er gelöscht.");
+        }
+      }
     } catch (err) {
       setError(errorMessage(err));
     }
