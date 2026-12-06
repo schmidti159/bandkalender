@@ -12,6 +12,7 @@ const members: Member[] = [
 function event(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
     id: "e1",
+    code: "gig234",
     summary: "Gig; im Club, Hamburg",
     description: "Soundcheck 17 Uhr\nBackline vor Ort",
     location: "Club \\ Bar",
@@ -78,7 +79,7 @@ describe("buildCalendar", () => {
     expect(description).toContain("Soundcheck 17 Uhr\nBackline vor Ort");
     expect(description).toContain("Deine Antwort: Absage");
     expect(description).toContain("Zusagen 1 · Absagen 1 · Vielleicht 0 · offen 1");
-    expect(description).toContain("https://app.test/?termin=e1");
+    expect(description).toContain("https://app.test/termin/gig234");
 
     const attendees = vevent.getAllProperties("attendee").map((p) => [p.getParameter("cn"), p.getParameter("partstat")]);
     expect(attendees).toEqual([

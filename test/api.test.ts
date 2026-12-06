@@ -222,6 +222,12 @@ describe("duplicate", () => {
       sequence: 0,
       rsvps: [],
     });
+    // Every event gets its own short code for direct links.
+    const events = (await (await call("/api/events", { cookie })).json()) as CalendarEvent[];
+    const codes = events.map((e) => e.code);
+    expect(codes).toHaveLength(3);
+    expect(new Set(codes).size).toBe(3);
+    for (const code of codes) expect(code).toMatch(/^[2-9a-hjkmnp-z]{6}$/);
 
     // One invalid occurrence → nothing is created.
     const before = ((await (await call("/api/events", { cookie })).json()) as CalendarEvent[]).length;
@@ -343,7 +349,8 @@ describe("ICS feed", () => {
     const vevent = comp.getFirstSubcomponent("vevent")!;
     expect(vevent.getFirstPropertyValue("summary")).toBe("Bandprobe");
     expect(String(vevent.getFirstPropertyValue("description"))).toContain("Deine Antwort: Vielleicht");
-    expect(String(vevent.getFirstPropertyValue("description"))).toContain(`/?termin=${event.id}`);
+    expect(event.code).toMatch(/^[2-9a-hjkmnp-z]{6}$/);
+    expect(String(vevent.getFirstPropertyValue("description"))).toContain(`/termin/${event.code}`);
     const partstats = vevent.getAllProperties("attendee").map((p) => p.getParameter("partstat"));
     expect(partstats.sort()).toEqual(["NEEDS-ACTION", "TENTATIVE"]);
 

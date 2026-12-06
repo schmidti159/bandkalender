@@ -105,8 +105,11 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   icons are in [`public/icons/`](public/icons), generated from `favicon.svg` / `icon-maskable.svg` with
   `rsvg-convert`. There is no service worker, so the app needs a connection (as before). The installed app has no
   address bar, so direct links can only be shared from the browser.
-- **Direct links:** while an event's details are open, the address bar shows its link (`/?termin=<id>`), so it can
-  be shared with the browser's own share/copy function. Opening the link (after logging in) shows the event.
+- **Direct links:** while an event's details are open, the address bar shows its link (`/termin/<code>`), so it can
+  be shared with the browser's own share/copy function. Opening the link (after logging in) shows the event. The
+  code has 6 characters (lowercase letters and digits without look-alikes, about 890 million possibilities) and is
+  stored per event with a unique index; it is not a secret, since the links only work for logged-in members. Older
+  links of the form `/?termin=<id>` keep working.
 - **ICS feed:** each member has a secret URL (user menu → *Kalender abonnieren*). It contains events from the
   last 90 days onward, each member's answer as `ATTENDEE;PARTSTAT=…`, and in the description your own answer and
   the event's direct link.

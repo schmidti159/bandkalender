@@ -106,7 +106,7 @@ export default function EventDetailsDialog({
         fullWidth
         maxWidth="sm"
         fullScreen={fullScreen}
-        historyUrl={eventUrl(event.id)}
+        historyUrl={eventUrl(event)}
       >
         <DialogTitle sx={{ pr: 2 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>

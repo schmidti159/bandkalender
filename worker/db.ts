@@ -17,6 +17,7 @@ export interface UserRow {
 
 export interface EventRow {
   id: string;
+  code: string | null;
   summary: string;
   description: string | null;
   location: string | null;
@@ -78,6 +79,7 @@ function parseCategories(raw: string): string[] {
 function toEvent(row: EventRow, rsvps: Rsvp[]): CalendarEvent {
   return {
     id: row.id,
+    code: row.code,
     summary: row.summary,
     description: row.description,
     location: row.location,

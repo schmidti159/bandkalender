@@ -59,7 +59,7 @@ export interface BuildCalendarOptions {
   members: Member[];
   /** The member who owns the feed URL; their own answer is shown in the description. */
   subscriberId: string;
-  /** The app's address ending in "/"; each event links to <appUrl>?termin=<id>. */
+  /** The app's address ending in "/"; each event links to <appUrl>termin/<code>. */
   appUrl: string;
   /** Shown as the calendar's name in calendar apps (X-WR-CALNAME). */
   calendarName: string;
@@ -89,7 +89,9 @@ export function buildCalendar({ events, members, subscriberId, appUrl, calendarN
     descriptionParts.push(`Deine Antwort: ${mine ? ANSWER_LABEL[mine.status] : "noch offen"}`);
     descriptionParts.push(`Zusagen ${counts.yes} · Absagen ${counts.no} · Vielleicht ${counts.maybe} · offen ${open}`);
     // Direct link: opens the event in the app (web/eventLink.ts).
-    descriptionParts.push(`${appUrl}?termin=${encodeURIComponent(event.id)}`);
+    descriptionParts.push(
+      event.code ? `${appUrl}termin/${event.code}` : `${appUrl}?termin=${encodeURIComponent(event.id)}`,
+    );
 
     lines.push("BEGIN:VEVENT");
     lines.push(`UID:${event.id}@${UID_DOMAIN}`);

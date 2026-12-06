@@ -1,20 +1,25 @@
 import type { Hono } from "hono";
 import type { AppEnv } from "../auth";
+import { eventCode } from "../crypto";
 import { loadEvents, nowIso } from "../db";
 import { ValidationError, asObject, eventInput, optionalString, rsvpStatus, type NormalizedEvent } from "../validate";
 
 /** Most copies one duplicate request may create. */
 export const MAX_DUPLICATES = 100;
 
-function insertEvent(db: D1Database, id: string, e: NormalizedEvent, userId: string, now: string) {
+/** Tries this many times to find unused event codes before giving up (a clash is already very unlikely once). */
+const CODE_ATTEMPTS = 5;
+
+function insertEvent(db: D1Database, id: string, code: string, e: NormalizedEvent, userId: string, now: string) {
   return db
     .prepare(
-      `INSERT INTO events (id, summary, description, location, url, start_at, end_at, all_day, status, categories,
-                           created_by, created_at, updated_at, sequence)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+      `INSERT INTO events (id, code, summary, description, location, url, start_at, end_at, all_day, status,
+                           categories, created_by, created_at, updated_at, sequence)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
     )
     .bind(
       id,
+      code,
       e.summary,
       e.description,
       e.location,
@@ -28,6 +33,25 @@ function insertEvent(db: D1Database, id: string, e: NormalizedEvent, userId: str
       now,
       now,
     );
+}
+
+/**
+ * Inserts events in one batch (all or nothing), each with a fresh code. If a code is already taken, the whole
+ * batch is retried with new codes.
+ */
+async function insertEvents(db: D1Database, events: NormalizedEvent[], ids: string[], userId: string) {
+  const now = nowIso();
+  for (let attempt = 1; ; attempt++) {
+    const codes = new Set<string>();
+    while (codes.size < events.length) codes.add(eventCode());
+    const list = [...codes];
+    try {
+      await db.batch(events.map((e, i) => insertEvent(db, ids[i]!, list[i]!, e, userId, now)));
+      return;
+    } catch (err) {
+      if (attempt >= CODE_ATTEMPTS || !String(err).includes("events.code")) throw err;
+    }
+  }
 }
 
 export function registerEventRoutes(api: Hono<AppEnv>) {
@@ -45,7 +69,7 @@ export function registerEventRoutes(api: Hono<AppEnv>) {
   api.post("/events", async (c) => {
     const e = eventInput(await c.req.json());
     const id = crypto.randomUUID();
-    await insertEvent(c.env.DB, id, e, c.get("user").id, nowIso()).run();
+    await insertEvents(c.env.DB, [e], [id], c.get("user").id);
     const [event] = await loadEvents(c.env.DB, { id });
     return c.json(event, 201);
   });
@@ -77,10 +101,8 @@ export function registerEventRoutes(api: Hono<AppEnv>) {
         end,
       });
     });
-    const now = nowIso();
-    const userId = c.get("user").id;
     const ids = copies.map(() => crypto.randomUUID());
-    await c.env.DB.batch(copies.map((e, i) => insertEvent(c.env.DB, ids[i]!, e, userId, now)));
+    await insertEvents(c.env.DB, copies, ids, c.get("user").id);
     return c.json({ ids }, 201);
   });
 

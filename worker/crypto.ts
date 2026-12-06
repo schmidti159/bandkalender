@@ -21,6 +21,25 @@ export function randomHex(bytes: number): string {
   return toHex(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
+/** Characters of event codes: lowercase letters and digits without look-alikes (0/o, 1/l/i). */
+export const EVENT_CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
+export const EVENT_CODE_LENGTH = 6;
+
+/**
+ * Random short code for an event's direct link (/termin/<code>). 31^6 ≈ 890 million codes, so collisions are
+ * rare; the unique index catches them and the caller retries. Not a secret: the links only work after login.
+ */
+export function eventCode(): string {
+  let code = "";
+  while (code.length < EVENT_CODE_LENGTH) {
+    for (const b of crypto.getRandomValues(new Uint8Array(EVENT_CODE_LENGTH))) {
+      // 248 = 8 × 31: dropping the bytes above keeps every character equally likely.
+      if (b < 248 && code.length < EVENT_CODE_LENGTH) code += EVENT_CODE_ALPHABET[b % 31];
+    }
+  }
+  return code;
+}
+
 /** URL-safe random token (base64url, no padding). */
 export function randomToken(bytes = 32): string {
   const raw = crypto.getRandomValues(new Uint8Array(bytes));

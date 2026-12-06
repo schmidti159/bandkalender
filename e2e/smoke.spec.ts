@@ -31,21 +31,21 @@ test("log in, create, view, link and delete an event", async ({ page }, testInfo
   await expect(details).toBeVisible();
 
   // While the details are open, the address is the event's direct link.
-  await expect(page).toHaveURL(/\?termin=[^&]+$/);
+  await expect(page).toHaveURL(/\/termin\/[2-9a-hjkmnp-z]{6}$/);
   const link = page.url();
 
   // Browser back closes the dialog, stays in the app and brings back the plain address.
   await page.goBack();
   await expect(details).toBeHidden();
   await expect(page.getByRole("tab", { name: "Ansicht: Jahr" })).toBeVisible();
-  expect(new URL(page.url()).search).toBe("");
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/");
 
   // Opening the direct link shows the event; closing it leaves the plain address.
   await page.goto(link);
   await expect(details).toBeVisible();
   await details.getByRole("button", { name: "Schließen" }).click();
   await expect(details).toBeHidden();
-  await expect(page).toHaveURL((url) => url.search === "");
+  await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === "");
 
   // The year list shows the event with its time.
   await page.getByRole("tab", { name: "Ansicht: Jahr" }).click();

@@ -42,6 +42,8 @@ export interface Rsvp {
  */
 export interface CalendarEvent {
   id: string;
+  /** Short code for the direct link /termin/<code>; null only for events created during a deployment's migration. */
+  code: string | null;
   summary: string;
   description: string | null;
   location: string | null;
