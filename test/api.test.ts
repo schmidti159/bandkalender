@@ -24,6 +24,19 @@ describe("health", () => {
   });
 });
 
+describe("manifest", () => {
+  it("serves the web app manifest with the app name and installable icons, without a session", async () => {
+    const res = await call("/manifest.webmanifest");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/manifest+json");
+    const manifest = (await res.json()) as { name: string; display: string; start_url: string; icons: { sizes: string; purpose: string }[] };
+    expect(manifest.name).toBe("Bandkalender");
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.start_url).toBe("/");
+    expect(manifest.icons.map((i) => `${i.sizes} ${i.purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
+  });
+});
+
 describe("auth", () => {
   it("rejects API calls without a session", async () => {
     expect((await call("/api/me")).status).toBe(401);

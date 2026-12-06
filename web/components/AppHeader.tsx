@@ -1,6 +1,7 @@
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import GroupIcon from "@mui/icons-material/Group";
+import InstallMobileIcon from "@mui/icons-material/InstallMobile";
 import KeyIcon from "@mui/icons-material/Key";
 import LogoutIcon from "@mui/icons-material/Logout";
 import RssFeedIcon from "@mui/icons-material/RssFeed";
@@ -16,6 +17,7 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import type { Me } from "../../shared/types";
 import type { View } from "../App";
+import { isInstalledApp } from "../install";
 import ThemeToggle from "./ThemeToggle";
 
 interface Props {
@@ -25,10 +27,20 @@ interface Props {
   onNavigate: (view: View) => void;
   onChangePassword: () => void;
   onSubscribe: () => void;
+  onInstall: () => void;
   onLogout: () => void;
 }
 
-export default function AppHeader({ appName, me, view, onNavigate, onChangePassword, onSubscribe, onLogout }: Props) {
+export default function AppHeader({
+  appName,
+  me,
+  view,
+  onNavigate,
+  onChangePassword,
+  onSubscribe,
+  onInstall,
+  onLogout,
+}: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   const pick = (fn: () => void) => () => {
@@ -82,6 +94,14 @@ export default function AppHeader({ appName, me, view, onNavigate, onChangePassw
             </ListItemIcon>
             Kalender abonnieren
           </MenuItem>
+          {!isInstalledApp() && (
+            <MenuItem onClick={pick(onInstall)}>
+              <ListItemIcon>
+                <InstallMobileIcon fontSize="small" />
+              </ListItemIcon>
+              Als App installieren
+            </MenuItem>
+          )}
           <MenuItem onClick={pick(onChangePassword)}>
             <ListItemIcon>
               <KeyIcon fontSize="small" />

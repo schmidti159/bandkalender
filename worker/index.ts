@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { type AppEnv, requireAuth, requireJson } from "./auth";
 import { appName } from "./config";
+import { registerManifestRoute } from "./manifest";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerCalendarRoutes } from "./routes/calendar";
@@ -31,6 +32,7 @@ api.notFound((c) => c.json({ error: "Nicht gefunden." }, 404));
 const app = new Hono<AppEnv>();
 app.route("/api", api);
 registerCalendarRoutes(app);
+registerManifestRoute(app);
 
 app.onError((err, c) => {
   if (err instanceof ValidationError) return c.json({ error: err.message }, 400);

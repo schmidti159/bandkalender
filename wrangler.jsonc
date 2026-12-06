@@ -5,11 +5,12 @@
 	"compatibility_date": "2026-11-01",
 	"assets": {
 		// The React app (built by Vite) is served as static assets.
-		// Unknown paths fall back to index.html; API and calendar feed go to the Worker first.
+		// Unknown paths fall back to index.html; API, calendar feed and app manifest go to the Worker first.
 		"not_found_handling": "single-page-application",
 		"run_worker_first": [
 			"/api/*",
-			"/calendar/*"
+			"/calendar/*",
+			"/manifest.webmanifest"
 		]
 	},
 	"d1_databases": [

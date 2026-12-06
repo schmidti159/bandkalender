@@ -99,6 +99,12 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   next login.
 - **Events** use iCalendar (RFC 5545) fields: summary, description, location, URL, start/end, all-day,
   status (confirmed/tentative/cancelled), categories, sequence. Every member may edit and delete events.
+- **Install as an app:** user menu → *Als App installieren* (shown when not already installed). Chrome, Edge and
+  Android show their install prompt; for Safari (iPhone: Share → Add to Home Screen, Mac: File → Add to Dock) the
+  menu shows the steps. The manifest is served by the Worker (`/manifest.webmanifest`, name from `APP_NAME`);
+  icons are in [`public/icons/`](public/icons), generated from `favicon.svg` / `icon-maskable.svg` with
+  `rsvg-convert`. There is no service worker, so the app needs a connection (as before). The installed app has no
+  address bar, so direct links can only be shared from the browser.
 - **Direct links:** while an event's details are open, the address bar shows its link (`/?termin=<id>`), so it can
   be shared with the browser's own share/copy function. Opening the link (after logging in) shows the event.
 - **ICS feed:** each member has a secret URL (user menu → *Kalender abonnieren*). It contains events from the

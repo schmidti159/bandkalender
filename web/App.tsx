@@ -3,8 +3,10 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { useCallback, useEffect, useState } from "react";
 import type { Me } from "../shared/types";
 import { api, setUnauthorizedHandler } from "./api";
+import { promptInstall } from "./install";
 import AppHeader from "./components/AppHeader";
 import ChangePasswordDialog from "./components/ChangePasswordDialog";
+import InstallDialog from "./components/InstallDialog";
 import SubscribeDialog from "./components/SubscribeDialog";
 import CalendarPage from "./pages/CalendarPage";
 import LoginPage from "./pages/LoginPage";
@@ -17,6 +19,7 @@ export default function App() {
   const [view, setView] = useState<View>("calendar");
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [appName, setAppName] = useState(document.title);
 
   useEffect(() => {
@@ -55,6 +58,10 @@ export default function App() {
         onNavigate={setView}
         onChangePassword={() => setPasswordOpen(true)}
         onSubscribe={() => setSubscribeOpen(true)}
+        onInstall={() => {
+          // The browser's own install prompt where there is one (Chrome, Edge, Android), otherwise instructions.
+          void promptInstall().then((shown) => shown || setInstallHelpOpen(true));
+        }}
         onLogout={logout}
       />
       {!me.mustChangePassword && (view === "members" && me.isAdmin ? <MembersPage me={me} /> : <CalendarPage me={me} />)}
@@ -69,6 +76,7 @@ export default function App() {
         onLogout={logout}
       />
       <SubscribeDialog open={subscribeOpen} onClose={() => setSubscribeOpen(false)} />
+      <InstallDialog open={installHelpOpen} onClose={() => setInstallHelpOpen(false)} />
     </>
   );
 }

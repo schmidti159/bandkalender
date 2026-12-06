@@ -5,6 +5,7 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./format"; // sets the dayjs locale to German
+import "./install"; // catches the browser's install prompt for the "Als App installieren" menu item
 import App from "./App";
 import { theme } from "./theme";
 
