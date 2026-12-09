@@ -51,6 +51,9 @@ only `main`). Environment secrets are only visible to the deploy job; repository
 - Secret `CLOUDFLARE_ACCOUNT_ID`: shown in the Cloudflare dashboard (Workers & Pages overview, right side).
 - Variable `APP_NAME` (optional): the display name of your deployment, e.g. `Our Band Kalender`.
   Without it, the default `Bandkalender` from `wrangler.jsonc` is used.
+- Variable `APP_URL` (optional, as a *repository* variable so the monitor sees it too): the public address once a
+  custom domain is attached, e.g. `https://kalender.example.org`. The Worker then redirects every other hostname
+  (the `workers.dev` address) there, and calendar subscription links use it. The monitor checks this address.
 
 Merging a PR into `main` deploys it automatically once CI has passed on `main`. If CI fails, nothing is deployed.
 Minor/patch npm updates from Dependabot are merged and deployed without you; only major updates and GitHub Actions
@@ -61,7 +64,8 @@ updates need a look. Recommended: under **Settings → Rules** make the `check` 
 
 ```bash
 pnpm db:migrate:remote                        # only if there are new files in migrations/
-pnpm deploy:cf --var "APP_NAME:Our Band Kalender"   # without --var the default name is deployed
+pnpm deploy:cf --var "APP_NAME:Our Band Kalender" --var "APP_URL:https://kalender.example.org"
+                                              # without --var: default name, no redirect
 ```
 
 ## Local development
@@ -95,6 +99,11 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
 - **App name:** the name shown in the header, login page, browser tab and calendar subscriptions comes from
   the `APP_NAME` variable (default `Bandkalender` in `wrangler.jsonc`; override locally in `.dev.vars` and per
   deployment with the GitHub variable `APP_NAME`, see below).
+- **Public address:** with `APP_URL` set, requests to any other hostname (e.g. `bandkalender.<sub>.workers.dev`)
+  are redirected permanently to the same path there (301; 308 for non-GET requests), so everyone ends up on one
+  address with one login. Calendar feeds (`/calendar/…`) are exempt, so subscriptions made under the old address keep
+  working. For this the Worker runs before the static files (except the hashed `/assets/*`) and hands everything it
+  doesn't handle itself to the assets.
 - **Accounts:** only admins create accounts (no self sign-up). New or reset passwords must be changed on the
   next login.
 - **Events** use iCalendar (RFC 5545) fields: summary, description, location, URL, start/end, all-day,

@@ -1,9 +1,9 @@
 import ICAL from "ical.js";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AdminUser, CalendarEvent, Me } from "../shared/types";
 import { MAX_LOGIN_FAILURES } from "../worker/auth";
-import { PASSWORD, call, login, resetDb, seedUser, timedEvent } from "./helpers";
+import { ORIGIN, PASSWORD, call, login, resetDb, seedUser, timedEvent } from "./helpers";
 
 beforeEach(resetDb);
 
@@ -34,6 +34,37 @@ describe("manifest", () => {
     expect(manifest.display).toBe("standalone");
     expect(manifest.start_url).toBe("/");
     expect(manifest.icons.map((i) => `${i.sizes} ${i.purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
+  });
+});
+
+describe("redirect to APP_URL", () => {
+  const OTHER = "https://bandkalender.someone.workers.dev";
+  const fetchAt = (url: string, init?: RequestInit) =>
+    (exports as unknown as { default: Fetcher }).default.fetch(new Request(url, { redirect: "manual", ...init }));
+
+  it("sends page loads on another hostname to the same path at APP_URL", async () => {
+    const res = await fetchAt(`${OTHER}/termin/abc123?x=1`);
+    expect(res.status).toBe(301);
+    expect(res.headers.get("location")).toBe(`${ORIGIN}/termin/abc123?x=1`);
+  });
+
+  it("keeps the method for API calls", async () => {
+    const res = await fetchAt(`${OTHER}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe(`${ORIGIN}/api/login`);
+  });
+
+  it("never redirects to a host taken from the path", async () => {
+    const res = await fetchAt(`${OTHER}//evil.example/x`);
+    expect(res.headers.get("location")).toBe(`${ORIGIN}//evil.example/x`);
+  });
+
+  it("leaves the canonical host and calendar feeds under the old address alone", async () => {
+    expect((await call("/api/health")).status).toBe(200);
+    const anna = await seedUser("anna");
+    const res = await fetchAt(`${OTHER}/calendar/${anna.icsToken}.ics`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("BEGIN:VCALENDAR");
   });
 });
 

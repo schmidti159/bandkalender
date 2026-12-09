@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import type { AppEnv } from "../auth";
 import { listMembers, loadEvents } from "../db";
-import { appName } from "../config";
+import { appName, linkOrigin } from "../config";
 import { buildCalendar } from "../ics";
 
 const FEED_HISTORY_DAYS = 90;
@@ -21,7 +21,7 @@ export function registerCalendarRoutes(app: Hono<AppEnv>) {
       events,
       members,
       subscriberId: user.id,
-      appUrl: new URL(c.req.url).origin + "/",
+      appUrl: linkOrigin(c.env, c.req.url) + "/",
       calendarName: appName(c.env),
     });
     return c.body(body, 200, {

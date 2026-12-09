@@ -7,7 +7,8 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        // APP_URL matches the tests' request origin (test/helpers.ts), so only the redirect tests see another host.
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, APP_URL: "https://bandkalender.test" } },
       }),
     ],
     test: {

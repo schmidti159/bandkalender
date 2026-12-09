@@ -4,13 +4,14 @@
 	"main": "worker/index.ts",
 	"compatibility_date": "2026-11-01",
 	"assets": {
-		// The React app (built by Vite) is served as static assets.
-		// Unknown paths fall back to index.html; API, calendar feed and app manifest go to the Worker first.
+		// The React app (built by Vite) is served as static assets; unknown paths fall back to index.html.
+		// Every request except the hashed build files goes to the Worker first, so it can redirect other hostnames
+		// to APP_URL; whatever the Worker doesn't handle itself it passes on to ASSETS.
+		"binding": "ASSETS",
 		"not_found_handling": "single-page-application",
 		"run_worker_first": [
-			"/api/*",
-			"/calendar/*",
-			"/manifest.webmanifest"
+			"/*",
+			"!/assets/*"
 		]
 	},
 	"d1_databases": [
@@ -25,7 +26,11 @@
 	"vars": {
 		// Shown in the header, login page, browser tab and calendar subscriptions.
 		// Override per deployment (GitHub variable APP_NAME in the deploy workflow) or locally in .dev.vars.
-		"APP_NAME": "Bandkalender"
+		"APP_NAME": "Bandkalender",
+		// Public address of the app, e.g. "https://kalender.example.org" (GitHub variable APP_URL in the deploy
+		// workflow). When set, requests to any other hostname (such as the workers.dev address) are redirected there,
+		// and calendar subscription links use it. Empty: no redirect. Leave it empty for local development.
+		"APP_URL": ""
 	},
 	"observability": {
 		"enabled": true

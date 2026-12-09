@@ -8,6 +8,7 @@ import { registerAuthRoutes } from "./routes/auth";
 import { registerCalendarRoutes } from "./routes/calendar";
 import { registerEventRoutes } from "./routes/events";
 import { registerMeRoutes } from "./routes/me";
+import { redirectToPublicUrl } from "./redirect";
 import { ValidationError } from "./validate";
 import { bumpVersionOnChange, currentVersion } from "./version";
 
@@ -30,9 +31,12 @@ registerAdminRoutes(api);
 api.notFound((c) => c.json({ error: "Nicht gefunden." }, 404));
 
 const app = new Hono<AppEnv>();
+app.use(redirectToPublicUrl);
 app.route("/api", api);
 registerCalendarRoutes(app);
 registerManifestRoute(app);
+// Everything else is the React app (static assets, with index.html as fallback for unknown paths).
+app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
 app.onError((err, c) => {
   if (err instanceof ValidationError) return c.json({ error: err.message }, 400);

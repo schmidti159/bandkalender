@@ -4,8 +4,10 @@
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   API token with "Workers Scripts: Edit" and "D1: Edit" for the account
 #   CLOUDFLARE_ACCOUNT_ID  Cloudflare account ID
-# Optional repository variable:
+# Optional repository variables:
 #   APP_NAME               Display name of the app (default from wrangler.jsonc: "Bandkalender")
+#   APP_URL                Public address, e.g. https://kalender.example.org: other hostnames (workers.dev)
+#                          redirect there, and calendar subscription links use it. Unset: no redirect.
 name: Deploy
 
 on:
@@ -37,6 +39,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       APP_NAME: ${{ vars.APP_NAME }}
+      APP_URL: ${{ vars.APP_URL }}
     steps:
       # Deploy exactly the commit CI tested (a manual run uses the latest main). An older commit can't be deployed
       # after a newer one: CI cancels its run for main when a newer push arrives, and cancelled runs don't deploy.
@@ -84,8 +87,7 @@ jobs:
 
       - name: Deploy
         run: |
-          if [ -n "$APP_NAME" ]; then
-            pnpm exec wrangler deploy --var "APP_NAME:$APP_NAME"
-          else
-            pnpm exec wrangler deploy
-          fi
+          args=()
+          [ -n "$APP_NAME" ] && args+=(--var "APP_NAME:$APP_NAME")
+          [ -n "$APP_URL" ] && args+=(--var "APP_URL:$APP_URL")
+          pnpm exec wrangler deploy "${args[@]}"

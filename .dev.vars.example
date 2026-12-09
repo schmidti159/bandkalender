@@ -1,2 +1,4 @@
 # Copy to .dev.vars for local development (never commit .dev.vars).
 APP_NAME="Bandkalender"
+# APP_URL stays empty locally; set it, and localhost would redirect to that address.
+APP_URL=""

@@ -1,11 +1,12 @@
 import type { Context, Hono } from "hono";
 import type { AppEnv } from "../auth";
 import { hashPassword, randomToken, verifyPassword } from "../crypto";
+import { linkOrigin } from "../config";
 import { listMembers, toMe } from "../db";
 import { ValidationError, asObject, newPassword, requiredString } from "../validate";
 
 export function icsUrl(c: Context<AppEnv>, token: string): string {
-  return `${new URL(c.req.url).origin}/calendar/${token}.ics`;
+  return `${linkOrigin(c.env, c.req.url)}/calendar/${token}.ics`;
 }
 
 export function registerMeRoutes(api: Hono<AppEnv>) {
