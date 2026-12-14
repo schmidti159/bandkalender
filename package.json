@@ -34,7 +34,7 @@
     "@mui/material": "9.6.0",
     "@mui/x-date-pickers": "9.19.0",
     "dayjs": "1.11.23",
-    "hono": "4.13.23",
+    "hono": "5.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "temporal-polyfill": "1.0.9"
