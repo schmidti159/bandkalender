@@ -10,15 +10,15 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc -b",
+    "typecheck": "cf workers types && tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:migrate:local": "node scripts/cloudflare.mjs migrate --local",
+    "db:migrate:remote": "node scripts/cloudflare.mjs migrate --remote",
     "create-admin": "node scripts/create-admin.mjs",
-    "deploy:cf": "vite build && wrangler deploy",
+    "deploy:cf": "cf deploy",
     "seed:local": "node scripts/seed-local.mjs",
-    "types": "wrangler types --strict-vars=false"
+    "types": "cf workers types"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -40,13 +40,14 @@
     "temporal-polyfill": "1.0.9"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.72.0",
+    "@cloudflare/vite-plugin": "2.0.3",
     "@cloudflare/vitest-plugin": "1.11.3",
     "@playwright/test": "1.66.0",
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "cf": "1.1.0",
     "ical.js": "2.2.1",
     "typescript": "7.0.2",
     "vite": "8.4.2",

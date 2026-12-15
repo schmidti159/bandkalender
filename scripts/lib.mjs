@@ -1,8 +1,5 @@
 // Shared helpers for the CLI scripts. Hashing must match worker/crypto.ts exactly.
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { D1_DATABASE_ID, cfD1 } from "./cloudflare.mjs";
 
 export const PASSWORD_ALGO = "pbkdf2-sha256";
 export const PASSWORD_ITERATIONS = 100_000;
@@ -48,19 +45,7 @@ export async function userInsertSql({ username, displayName, password, isAdmin, 
   is_admin, must_change_password, ics_token, created_at) VALUES (${values.join(", ")});\n`;
 }
 
-/** Runs SQL against the D1 database via wrangler (local or remote). The SQL file never contains plain passwords. */
+/** Runs SQL against the D1 database via cf (local or remote). The SQL never contains plain passwords, only hashes. */
 export function executeSql(statements, { remote }) {
-  const dir = mkdtempSync(join(tmpdir(), "bandkalender-"));
-  const file = join(dir, "seed.sql");
-  try {
-    writeFileSync(file, statements, { mode: 0o600 });
-    const result = spawnSync(
-      "pnpm",
-      ["exec", "wrangler", "d1", "execute", "DB", remote ? "--remote" : "--local", "--file", file, "--yes"],
-      { stdio: "inherit" },
-    );
-    return result.status === 0;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  return cfD1(["raw", D1_DATABASE_ID, "--sql", statements], { remote });
 }

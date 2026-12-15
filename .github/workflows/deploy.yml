@@ -5,9 +5,10 @@
 #   CLOUDFLARE_API_TOKEN   API token with "Workers Scripts: Edit" and "D1: Edit" for the account
 #   CLOUDFLARE_ACCOUNT_ID  Cloudflare account ID
 # Optional repository variables:
-#   APP_NAME               Display name of the app (default from wrangler.jsonc: "Bandkalender")
-#   APP_URL                Public address, e.g. https://kalender.example.org: other hostnames (workers.dev)
-#                          redirect there, and calendar subscription links use it. Unset: no redirect.
+#   APP_NAME               Display name of the app (default in cloudflare.config.ts: "Bandkalender")
+#   APP_URL                Public address, e.g. https://kalender.example.org: deployed as the Worker's custom domain,
+#                          other hostnames (workers.dev) redirect there, and calendar subscription links use it.
+#                          Unset: no redirect, and custom domains are left as they are.
 name: Deploy
 
 on:
@@ -82,12 +83,9 @@ jobs:
       - name: Apply D1 migrations
         run: pnpm db:migrate:remote
 
+      # cloudflare.config.ts reads APP_NAME and APP_URL from the environment (set above from the GitHub variables).
       - name: Build
         run: pnpm build
 
       - name: Deploy
-        run: |
-          args=()
-          [ -n "$APP_NAME" ] && args+=(--var "APP_NAME:$APP_NAME")
-          [ -n "$APP_URL" ] && args+=(--var "APP_URL:$APP_URL")
-          pnpm exec wrangler deploy "${args[@]}"
+        run: pnpm exec cf deploy --prebuilt

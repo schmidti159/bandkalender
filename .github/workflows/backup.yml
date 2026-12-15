@@ -94,7 +94,9 @@ jobs:
       - name: Export and encrypt
         run: |
           name="bandkalender-$(date -u +%Y-%m-%dT%H%M%SZ).sql.age"
-          pnpm exec wrangler d1 export DB --remote --output "$RUNNER_TEMP/dump.sql"
+          # cf has no D1 export yet, so wrangler does it (by database name; it needs no project configuration).
+          db=$(node -e 'import("./scripts/cloudflare.mjs").then((m) => console.log(m.D1_DATABASE_NAME))')
+          pnpm exec wrangler d1 export "$db" --remote --output "$RUNNER_TEMP/dump.sql"
           recipients=()
           for r in $BACKUP_AGE_RECIPIENT; do recipients+=(--recipient "$r"); done
           age "${recipients[@]}" --output "$RUNNER_TEMP/$name" "$RUNNER_TEMP/dump.sql"
