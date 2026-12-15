@@ -23,7 +23,8 @@ export function cfD1(args, { remote }) {
   return result.status === 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Only when run as a script; imported (config, other scripts, `node -e`) there may be no script path at all.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, target] = process.argv.slice(2);
   if (command !== "migrate" || !["--local", "--remote"].includes(target)) {
     console.error("Usage: node scripts/cloudflare.mjs migrate --local|--remote");
