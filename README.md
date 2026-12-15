@@ -40,7 +40,7 @@ If you forked this repo, your own D1 database gets its own `database_id`: replac
 | [`deploy.yml`](.github/workflows/deploy.yml) | after CI passed for a push to `main`, or manually | D1 migrations, build, deploy to Cloudflare (a manual run also runs the checks) |
 | [`backup.yml`](.github/workflows/backup.yml) | weekly (Monday night), or manually | encrypted database backup into a private repo, see [Backups](#backups) |
 | [`dependabot.yml`](.github/dependabot.yml) | npm weekly (Monday), GitHub Actions monthly | PRs for updates: all minor/patch npm updates in one PR; major updates per package, or per package family (e.g. all `@mui/*`) where versions must move together |
-| [`dependabot-automerge.yml`](.github/workflows/dependabot-automerge.yml) | after CI passed on a Dependabot PR | merges minor/patch npm updates and starts the deployment; major and GitHub Actions updates wait for you |
+| [`dependabot-automerge.yml`](.github/workflows/dependabot-automerge.yml) | after CI passed on a Dependabot PR | merges npm updates (major ones too) and starts the deployment; GitHub Actions updates and updates that fail CI wait for you |
 | [`monitor.yml`](.github/workflows/monitor.yml) | hourly / weekly | uptime check of `/api/health` (repository variable `APP_URL` overrides the default URL); warns 30 days before the Cloudflare API token expires |
 
 Set up once under **Settings → Environments → `production`** (create it; under *Deployment branches and tags* allow
@@ -56,8 +56,8 @@ only `main`). Environment secrets are only visible to the deploy job; repository
   (the `workers.dev` address) there, and calendar subscription links use it. The monitor checks this address.
 
 Merging a PR into `main` deploys it automatically once CI has passed on `main`. If CI fails, nothing is deployed.
-Minor/patch npm updates from Dependabot are merged and deployed without you; only major updates and GitHub Actions
-updates need a look. Recommended: under **Settings → Rules** make the `check` job of CI a required status check for
+npm updates from Dependabot, major ones included, are merged and deployed without you once CI (typecheck, tests,
+build, browser smoke test) is green; only updates that fail CI and GitHub Actions updates need a look. Recommended: under **Settings → Rules** make the `check` job of CI a required status check for
 `main` (with *Repository admin* on the bypass list, so admins can still push directly). Failed scheduled runs (backup, monitor) are emailed to you by GitHub.
 
 ## Updating manually

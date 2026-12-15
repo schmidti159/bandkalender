@@ -1,5 +1,6 @@
-# Merges Dependabot's minor/patch npm updates once CI (typecheck, tests, build, browser smoke test) passed on the
-# PR, then starts the deployment. Major updates and GitHub Actions updates stay for a human to review and merge.
+# Merges Dependabot's npm updates (minor, patch and major) once CI (typecheck, tests, build, browser smoke test)
+# passed on the PR, then starts the deployment. A major update whose breaking changes break the build fails CI and
+# stays open for a human. GitHub Actions updates always stay for a human to review and merge.
 #
 # Why the deployment is started explicitly: a merge done with the workflow's own GITHUB_TOKEN does not trigger other
 # workflows, so neither CI on main nor the deploy after it would run. A manually started ("workflow_dispatch")
@@ -36,7 +37,7 @@ jobs:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       # This workflow never checks out or runs the PR's code; it only reads metadata and merges via the API.
-      - name: Merge if it is a minor/patch npm update
+      - name: Merge if it is an npm update
         id: merge
         run: |
           pr=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open --json number,headRefOid,author \
@@ -54,8 +55,8 @@ jobs:
           messages=$(gh pr view "$pr" --repo "$REPO" --json commits --jq '.commits[] | .messageHeadline + "\n" + .messageBody')
           types=$(printf '%s\n' "$messages" | grep -o 'update-type: version-update:semver-[a-z]*' | sort -u || true)
           echo "Update types: $(echo $types)"
-          if [ -z "$types" ] || printf '%s\n' "$types" | grep -q 'semver-major'; then
-            echo "Major (or unknown) update: left for manual review."; exit 0
+          if [ -z "$types" ]; then
+            echo "Not a recognizable Dependabot version update: left for manual review."; exit 0
           fi
 
           gh pr merge "$pr" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"
