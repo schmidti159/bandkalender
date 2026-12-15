@@ -3,6 +3,10 @@ name: CI
 
 on:
   push:
+    # Dependabot branches always have a PR, which runs CI anyway. A second run for the push would report the
+    # required "check" twice; the auto-merge starts after the first one and GitHub refuses the merge while the
+    # other is still running.
+    branches-ignore: ["dependabot/**"]
   pull_request:
 
 permissions:
