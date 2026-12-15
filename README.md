@@ -14,11 +14,11 @@ You need a free Cloudflare account and Node.js 26 (see [`.nvmrc`](.nvmrc)) with 
 
 ```bash
 pnpm install
-pnpm exec wrangler login                      # opens the browser, you log in yourself
-pnpm exec wrangler d1 create bandkalender     # prints a database_id
+pnpm exec cf auth login                            # opens the browser, you log in yourself
+pnpm exec cf d1 create --name bandkalender         # prints the new database's id
 ```
 
-Paste the printed `database_id` into [`wrangler.jsonc`](wrangler.jsonc), then:
+Put the printed `id` into `D1_DATABASE_ID` in [`scripts/cloudflare.mjs`](scripts/cloudflare.mjs), then:
 
 ```bash
 pnpm db:migrate:remote        # create the tables
@@ -27,10 +27,12 @@ pnpm create-admin --remote    # create your own admin account (asks for username
 ```
 
 Log in, open the user menu → **Mitglieder** and add the other band members. Each new member gets a start
-password (shown once) that they must change on first login. A custom domain can be attached later in the
-Cloudflare dashboard (Workers & Pages → bandkalender → Settings → Domains & Routes).
+password (shown once) that they must change on first login. For a custom domain (on a zone in your Cloudflare
+account) set `APP_URL`, see below: the deployment attaches it to the Worker.
 
-If you forked this repo, your own D1 database gets its own `database_id`: replace the one in `wrangler.jsonc`.
+If you forked this repo, your own D1 database gets its own id: replace the one in `scripts/cloudflare.mjs`.
+The Worker configuration is [`cloudflare.config.ts`](cloudflare.config.ts) (read by the Cloudflare Vite plugin, the
+`cf` CLI and the tests).
 
 ## GitHub: CI, deployment and updates
 
@@ -50,10 +52,12 @@ only `main`). Environment secrets are only visible to the deploy job; repository
   **"Edit Cloudflare Workers"**, and add the permission **Account → D1 → Edit**.
 - Secret `CLOUDFLARE_ACCOUNT_ID`: shown in the Cloudflare dashboard (Workers & Pages overview, right side).
 - Variable `APP_NAME` (optional): the display name of your deployment, e.g. `Our Band Kalender`.
-  Without it, the default `Bandkalender` from `wrangler.jsonc` is used.
-- Variable `APP_URL` (optional, as a *repository* variable so the monitor sees it too): the public address once a
-  custom domain is attached, e.g. `https://kalender.example.org`. The Worker then redirects every other hostname
-  (the `workers.dev` address) there, and calendar subscription links use it. The monitor checks this address.
+  Without it, the default `Bandkalender` from `cloudflare.config.ts` is used.
+- Variable `APP_URL` (optional, as a *repository* variable so the monitor sees it too): the public address, e.g.
+  `https://kalender.example.org`; its hostname must be on a zone in the same Cloudflare account. The deployment
+  attaches it to the Worker as custom domain, the Worker redirects every other hostname (the `workers.dev` address)
+  there, and calendar subscription links use it. The monitor checks this address. Without `APP_URL` the deployment
+  leaves custom domains alone.
 
 Merging a PR into `main` deploys it automatically once CI has passed on `main`. If CI fails, nothing is deployed.
 npm updates from Dependabot, major ones included, are merged and deployed without you once CI (typecheck, tests,
@@ -64,8 +68,8 @@ build, browser smoke test) is green; only updates that fail CI and GitHub Action
 
 ```bash
 pnpm db:migrate:remote                        # only if there are new files in migrations/
-pnpm deploy:cf --var "APP_NAME:Our Band Kalender" --var "APP_URL:https://kalender.example.org"
-                                              # without --var: default name, no redirect
+APP_NAME="Our Band Kalender" APP_URL="https://kalender.example.org" pnpm deploy:cf
+                                              # without them: default name, no redirect, domains untouched
 ```
 
 ## Local development
@@ -73,10 +77,12 @@ pnpm deploy:cf --var "APP_NAME:Our Band Kalender" --var "APP_URL:https://kalende
 ```bash
 pnpm install
 pnpm db:migrate:local
-cp .dev.vars.example .dev.vars   # optional: local settings such as APP_NAME
 pnpm seed:local     # local test accounts "admin" and "test" (password: see scripts/seed-local.mjs)
-pnpm dev            # http://localhost:5173 — app + API + local D1
+pnpm dev            # http://localhost:5173 — app + API + local D1 (state in .cloudflare/state)
 ```
+
+Another name locally: `APP_NAME="Our Band Kalender" pnpm dev`. Leave `APP_URL` unset locally, or localhost redirects
+to that address.
 
 Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), `pnpm build`, `pnpm test:e2e`
 (browser smoke test against the built app with the local seed accounts; once: `pnpm exec playwright install chromium`).
@@ -97,8 +103,8 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   stores their SHA-256. After 10 failed logins within 15 minutes, logins for that username/IP are paused for
   15 minutes. State-changing requests must be JSON (CSRF protection).
 - **App name:** the name shown in the header, login page, browser tab and calendar subscriptions comes from
-  the `APP_NAME` variable (default `Bandkalender` in `wrangler.jsonc`; override locally in `.dev.vars` and per
-  deployment with the GitHub variable `APP_NAME`, see below).
+  the `APP_NAME` variable (default `Bandkalender` in `cloudflare.config.ts`; set it as environment variable locally
+  and per deployment with the GitHub variable `APP_NAME`, see below).
 - **Public address:** with `APP_URL` set, requests to any other hostname (e.g. `bandkalender.<sub>.workers.dev`)
   are redirected permanently to the same path there (301; 308 for non-GET requests), so everyone ends up on one
   address with one login. Calendar feeds (`/calendar/…`) are exempt, so subscriptions made under the old address keep
@@ -156,8 +162,8 @@ without any commit; the workflow page then shows a button to re-enable it.
 
 ```bash
 age -d -i bandkalender-backup-key.txt -o backup.sql 2026/bandkalender-<date>.sql.age
-pnpm exec wrangler d1 create bandkalender          # new, empty database → put its database_id into wrangler.jsonc
-pnpm exec wrangler d1 execute bandkalender --remote --file backup.sql
+pnpm exec cf d1 create --name bandkalender         # new, empty database → put its id into scripts/cloudflare.mjs
+pnpm exec wrangler d1 execute bandkalender --remote --file backup.sql   # (cf has no file import yet)
 pnpm deploy:cf
 ```
 
@@ -174,5 +180,7 @@ applied migrations. Logins and calendar links keep working; only the address cha
 - **Backups:** see [Backups](#backups). D1 also keeps 30 days of point-in-time history ("Time Travel"), which
   only helps as long as you can log in to Cloudflare.
 - **Logs:** Cloudflare dashboard → Workers & Pages → bandkalender → Observability.
-- **Maintenance:** the deployed Worker keeps working without dependency updates; `compatibility_date` in
-  `wrangler.jsonc` pins the runtime behaviour.
+- **Maintenance:** the deployed Worker keeps working without dependency updates; `compatibilityDate` in
+  `cloudflare.config.ts` pins the runtime behaviour.
+- **Tooling:** deploys, migrations and types use the `cf` CLI; `wrangler` is only still used for D1 export (backup)
+  and import (restore), which `cf` doesn't offer yet.
