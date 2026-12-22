@@ -28,7 +28,10 @@ const statements =
     password: DEV_PASSWORD,
     isAdmin: false,
     mustChangePassword: true,
-  }));
+  })) +
+  // Recreating the accounts deletes their attendance: gigs left without any go back to "not recorded".
+  "UPDATE events SET attendance_recorded_at = NULL\n" +
+  "  WHERE attendance_recorded_at IS NOT NULL AND id NOT IN (SELECT event_id FROM attendance);\n";
 
 if (!executeSql(statements, { remote: false })) process.exit(1);
 console.log("\n✔ Lokale Testkonten angelegt: admin und test (Passwort siehe scripts/seed-local.mjs).");

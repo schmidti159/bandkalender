@@ -82,10 +82,17 @@ test("record attendance at today's gig and see it in the statistics", async ({ p
   const details = page.getByRole("dialog", { name: title });
   await expect(details.getByText("Noch nicht erfasst.")).toBeVisible();
 
-  // Say yes, then record: the yes is preselected.
-  await details.getByRole("button", { name: "Zusage" }).click();
+  // Recorded as "nobody" first (e.g. before the answers came in).
   await details.getByRole("button", { name: "Anwesenheit erfassen" }).click();
   const attendance = page.getByRole("dialog", { name: "Anwesenheit erfassen" });
+  await attendance.getByRole("button", { name: "Keine" }).click();
+  await attendance.getByRole("button", { name: /Speichern/ }).click();
+  await expect(details.getByText("Niemand.")).toBeVisible();
+
+  // Then say yes and change the attendance: with nobody recorded, the yes answers are preselected.
+  await details.getByRole("button", { name: "Zusage" }).click();
+  await expect(details.getByText("Zusagen (1)")).toBeVisible();
+  await details.getByRole("button", { name: "Ändern" }).click();
   await expect(attendance.getByRole("checkbox", { name: "Admin" })).toBeChecked();
   await attendance.getByRole("button", { name: /Speichern/ }).click();
   await expect(attendance).toBeHidden();
