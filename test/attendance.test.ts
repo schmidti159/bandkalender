@@ -115,7 +115,7 @@ describe("gigs and attendance", () => {
 });
 
 describe("attendance statistics", () => {
-  it("counts per member over the local dates of the range, with shares of all attendances", async () => {
+  it("counts per member over the local dates of the range, with shares of the recorded gigs", async () => {
     const chef = await seedUser("chef", { isAdmin: true });
     const anna = await seedUser("anna");
     const bert = await seedUser("bert");
@@ -141,8 +141,8 @@ describe("attendance statistics", () => {
       ["Bert", 1],
       ["Chef", 0],
     ]);
-    expect(year.members[0]!.share).toBeCloseTo(2 / 3);
-    expect(year.members.reduce((sum, m) => sum + m.share, 0)).toBeCloseTo(1);
+    // Share = attendances / recorded gigs (2): the unrecorded gig doesn't lower it.
+    expect(year.members.map((m) => m.share)).toEqual([1, 0.5, 0]);
     expect(year.unrecorded.map((g) => g.id)).toEqual([unrecorded.id]);
 
     const lastYear = await stats(member, "2025-01-01", "2025-12-31");

@@ -92,17 +92,27 @@ test("record attendance at today's gig and see it in the statistics", async ({ p
   await expect(details.getByText("Anwesenheit (1)")).toBeVisible();
   await details.getByRole("button", { name: "Schließen" }).click();
 
-  // The statistics count it for this year.
+  // The statistics (own address, also after a reload) count it for this year.
   await page.getByRole("button", { name: "Benutzermenü" }).click();
   await page.getByRole("menuitem", { name: "Statistik" }).click();
+  await expect(page).toHaveURL(/\/statistik$/);
+  await page.reload();
   const table = page.getByRole("table", { name: "Anwesenheit pro Mitglied" });
   const adminRow = table.getByRole("row").filter({ has: page.getByRole("cell", { name: "Admin", exact: true }) });
   await expect(adminRow).toBeVisible();
   expect(Number(await adminRow.getByRole("cell").nth(1).textContent())).toBeGreaterThanOrEqual(1);
 
-  // Clean up.
+  // The members' page too; the browser's back button returns to the statistics and then to the calendar.
   await page.getByRole("button", { name: "Benutzermenü" }).click();
-  await page.getByRole("menuitem", { name: "Kalender", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Mitglieder" }).click();
+  await expect(page).toHaveURL(/\/mitglieder$/);
+  await expect(page.getByRole("heading", { name: "Mitglieder" })).toBeVisible();
+  await page.goBack();
+  await expect(table).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
+
+  // Clean up.
   await page.getByRole("tab", { name: "Ansicht: Jahr" }).click();
   await page.getByText(title).click();
   await page.getByRole("dialog", { name: title }).getByRole("button", { name: "Löschen" }).click();

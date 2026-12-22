@@ -115,7 +115,7 @@ export default function StatsPage({ me }: { me: Me }) {
             {stats.gigs === 0
               ? "Keine Auftritte im gewählten Zeitraum."
               : `${stats.gigs} ${stats.gigs === 1 ? "Auftritt" : "Auftritte"}, davon ${stats.recordedGigs} mit erfasster Anwesenheit.`}{" "}
-            Anteil = eigene Anwesenheiten / alle Anwesenheiten im Zeitraum.
+            Anteil = eigene Anwesenheiten / Auftritte mit erfasster Anwesenheit.
           </Typography>
 
           {stats.unrecorded.length > 0 && (
@@ -183,7 +183,7 @@ export default function StatsPage({ me }: { me: Me }) {
                 <TableRow>
                   <TableCell>Summe</TableCell>
                   <TableCell align="right">{stats.totalAttendances}</TableCell>
-                  <TableCell align="right">{stats.totalAttendances > 0 ? percent.format(1) : "–"}</TableCell>
+                  <TableCell />
                 </TableRow>
               </TableFooter>
             </Table>

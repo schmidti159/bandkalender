@@ -17,7 +17,7 @@ import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import type { Me } from "../../shared/types";
-import type { View } from "../App";
+import type { View } from "../navigation";
 import { isInstalledApp } from "../install";
 import ThemeToggle from "./ThemeToggle";
 

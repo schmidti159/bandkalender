@@ -97,7 +97,7 @@ export interface AttendanceStats {
   gigs: number;
   /** Of those, gigs whose attendance has been recorded. */
   recordedGigs: number;
-  /** Sum of all members' attendances: the denominator of each share. */
+  /** Sum of all members' attendances. */
   totalAttendances: number;
   /** Active members (also with 0) and former members with at least one attendance, most attendances first. */
   members: AttendanceStatsMember[];
@@ -110,7 +110,7 @@ export interface AttendanceStatsMember {
   displayName: string;
   former: boolean;
   count: number;
-  /** count / totalAttendances (0 when there are none). */
+  /** count / recordedGigs: the part of the recorded gigs the member was at (0 when none are recorded). */
   share: number;
 }
 
