@@ -8,7 +8,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormGroup from "@mui/material/FormGroup";
 import Stack from "@mui/material/Stack";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarEvent, Member } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import Dialog from "./AppDialog";
@@ -22,7 +22,15 @@ interface Props {
   onSaved: (event: CalendarEvent) => void;
 }
 
-/** Admins tick who was at a gig. The first time, everyone who said yes is ticked already. */
+/**
+ * Admins tick who was at a gig. Preselected are the recorded attendees, or everyone who said yes while nobody is
+ * recorded (not recorded yet, or recorded as "nobody", e.g. saved before the answers came in).
+ */
+function preselection(event: CalendarEvent): string[] {
+  if (event.attendance && event.attendance.length > 0) return event.attendance.map((a) => a.userId);
+  return event.rsvps.filter((r) => r.status === "yes").map((r) => r.userId);
+}
+
 export default function AttendanceDialog({ event, members, onClose, onSaved }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -38,14 +46,16 @@ export default function AttendanceDialog({ event, members, onClose, onSaved }: P
     return [...active, ...former];
   }, [event, members]);
 
+  // Preselect only when the dialog opens: live updates (a new event object every few seconds when someone changes
+  // something) must not undo the ticks made so far.
+  const latest = useRef(event);
+  latest.current = event;
+  const openId = event?.id ?? null;
   useEffect(() => {
-    if (!event) return;
-    const initial = event.attendance
-      ? event.attendance.map((a) => a.userId)
-      : event.rsvps.filter((r) => r.status === "yes").map((r) => r.userId);
-    setSelected(new Set(initial));
+    if (!latest.current) return;
+    setSelected(new Set(preselection(latest.current)));
     setError(null);
-  }, [event]);
+  }, [openId]);
 
   if (!event) return null;
 
@@ -79,7 +89,7 @@ export default function AttendanceDialog({ event, members, onClose, onSaved }: P
           {error && <Alert severity="error">{error}</Alert>}
           <DialogContentText>
             Wer war bei „{event.summary}“ dabei?
-            {!event.attendance && " Vorausgewählt sind alle Zusagen."}
+            {!event.attendance?.length && " Vorausgewählt sind alle Zusagen."}
           </DialogContentText>
           <FormGroup>
             {options.map((o) => (

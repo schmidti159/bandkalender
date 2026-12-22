@@ -119,7 +119,8 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
 - **Gigs and attendance:** events have an *Auftritt* switch (existing events with the category "Auftritt" were
   switched on by migration 0004). From the gig's day on (so also on the evening
   itself), admins can record who was there in the event's details (*Anwesenheit erfassen*, the first time
-  preselected with everyone who said yes). "Not recorded yet" and "nobody was there" are different states.
+  preselected with everyone who said yes while nobody is recorded). "Not recorded yet" and "nobody was there" are
+  different states.
   *Statistik* (user menu, all members) counts, for a chosen period (default: this year), each member's attendances
   and their share of the gigs in the period: attendances / gigs with recorded attendance (gigs still missing their
   attendance don't lower anyone's share). Gigs count by their local start date (Europe/Berlin), cancelled
