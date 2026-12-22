@@ -128,3 +128,103 @@ test("record attendance at today's gig and see it in the statistics", async ({ p
   await page.getByRole("dialog", { name: "Termin löschen?" }).getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText(title)).toHaveCount(0);
 });
+
+test("deactivated members stay in the statistics; checks, crosses and missing attendance", async ({ page, browser }, testInfo) => {
+  const suffix = `${testInfo.project.name}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const username = `e2e-${suffix}`;
+  const name = `E2E ${suffix}`;
+  await login(page);
+
+  // A new member, added on the members' page (each project its own, as both run against the same database).
+  await page.goto("/mitglieder");
+  await page.getByRole("button", { name: "Hinzufügen" }).click();
+  const add = page.getByRole("dialog", { name: "Mitglied hinzufügen" });
+  await add.getByRole("textbox", { name: "Benutzername" }).fill(username);
+  await add.getByRole("textbox", { name: "Anzeigename" }).fill(name);
+  const startPassword = await add.getByRole("textbox", { name: "Startpasswort" }).inputValue();
+  await add.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
+
+  // Back closes a dialog first and stays on the page.
+  await page.getByRole("button", { name: "Hinzufügen" }).click();
+  await expect(add).toBeVisible();
+  await page.goBack();
+  await expect(add).toBeHidden();
+  await expect(page).toHaveURL(/\/mitglieder$/);
+
+  // Two gigs that started just now (so they can be recorded): the member was at the first, the second isn't
+  // recorded. Set up through the API; recording through the UI is covered by the test above.
+  const users = (await (await page.request.get("/api/admin/users")).json()) as { id: string; username: string }[];
+  const memberId = users.find((u) => u.username === username)!.id;
+  const createGig = async (summary: string, minutesAgo: number) => {
+    const start = new Date(Date.now() - minutesAgo * 60_000);
+    const res = await page.request.post("/api/events", {
+      data: { summary, start: start.toISOString(), end: new Date(start.getTime() + 3_600_000).toISOString(), allDay: false, isGig: true },
+    });
+    expect(res.status()).toBe(201);
+    return (await res.json()) as { id: string; code: string };
+  };
+  const recordedTitle = `Erfasst ${suffix}`;
+  const openTitle = `Offen ${suffix}`;
+  const recorded = await createGig(recordedTitle, 2);
+  const open = await createGig(openTitle, 1);
+  const put = await page.request.put(`/api/events/${recorded.id}/attendance`, { data: { userIds: [memberId] } });
+  expect(put.status()).toBe(200);
+
+  // Deactivate: confirm, then the member is listed under "Ehemalige".
+  await page.reload();
+  await page.getByRole("button", { name: `${name} deaktivieren` }).click();
+  await page.getByRole("dialog", { name: "Mitglied deaktivieren?" }).getByRole("button", { name: "Deaktivieren" }).click();
+  await expect(page.getByText(`${name} ist jetzt ehemaliges Mitglied.`)).toBeVisible();
+  await expect(page.getByRole("table", { name: "Ehemalige Mitglieder" }).getByRole("cell", { name, exact: true })).toBeVisible();
+
+  // The former member can no longer log in.
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  await otherPage.goto("/");
+  await otherPage.getByRole("textbox", { name: "Benutzername" }).fill(username);
+  await otherPage.locator('input[autocomplete="current-password"]').fill(startPassword);
+  await otherPage.getByRole("button", { name: "Anmelden" }).click();
+  await expect(otherPage.getByText("Benutzername oder Passwort falsch.")).toBeVisible();
+  await other.close();
+
+  // In the events: still listed as present (marked former), but no longer among the members without an answer.
+  await page.goto(`/termin/${recorded.code}`);
+  const recordedDetails = page.getByRole("dialog", { name: recordedTitle });
+  await expect(recordedDetails.getByText(`${name} (ehemalig)`)).toBeVisible();
+  await expect(recordedDetails.getByText(/Keine Antwort/)).toBeVisible();
+  await expect(recordedDetails.getByText(new RegExp(`^[^(]*${name}[^(]*$`))).toHaveCount(0);
+
+  // Statistics: the former member's row has a check in the recorded gig, Admin a cross; the unrecorded gig shows
+  // "–" and is listed as missing.
+  await page.goto("/statistik");
+  const table = page.getByRole("table", { name: "Anwesenheit pro Mitglied" });
+  await expect(table).toBeVisible();
+  const headers = await table.getByRole("columnheader").allTextContents();
+  const recordedColumn = headers.findIndex((h) => h.includes(recordedTitle));
+  const openColumn = headers.findIndex((h) => h.includes(openTitle));
+  expect(recordedColumn).toBeGreaterThan(0);
+  expect(openColumn).toBeGreaterThan(0);
+  const row = (rowName: string) =>
+    table.getByRole("row").filter({ has: page.getByRole("cell", { name: rowName, exact: true }) });
+  const memberRow = row(`${name} (ehemalig)`);
+  await expect(memberRow.getByRole("cell").nth(recordedColumn)).toHaveAttribute("aria-label", "anwesend");
+  await expect(memberRow.getByRole("cell").nth(openColumn)).toHaveAttribute("aria-label", "nicht erfasst");
+  await expect(row("Admin").getByRole("cell").nth(recordedColumn)).toHaveAttribute("aria-label", "nicht anwesend");
+  await expect(page.getByRole("alert").getByRole("link", { name: new RegExp(openTitle) })).toBeVisible();
+
+  // Last year has none of this year's gigs.
+  await page.getByRole("button", { name: "Letztes Jahr" }).click();
+  await expect(table.getByRole("columnheader", { name: new RegExp(recordedTitle) })).toHaveCount(0);
+
+  // Clean up: delete the gigs and the member (with a warning that the statistics lose the history).
+  for (const gig of [recorded, open]) {
+    expect((await page.request.delete(`/api/events/${gig.id}`, { data: {} })).status()).toBe(200);
+  }
+  await page.goto("/mitglieder");
+  await page.getByRole("button", { name: `${name} löschen` }).click();
+  const confirm = page.getByRole("dialog", { name: "Mitglied löschen?" });
+  await expect(confirm.getByText(/fällt damit aus der Statistik/)).toBeVisible();
+  await confirm.getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByRole("cell", { name, exact: true })).toHaveCount(0);
+});

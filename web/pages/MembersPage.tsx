@@ -130,12 +130,16 @@ export default function MembersPage({ me }: { me: Me }) {
                 </TableCell>
                 <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                   <Tooltip title="Bearbeiten">
-                    <IconButton size="small" onClick={() => setDialog({ kind: "edit", user: u })}>
+                    <IconButton size="small" aria-label={`${u.displayName} bearbeiten`} onClick={() => setDialog({ kind: "edit", user: u })}>
                       <EditIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
                   <Tooltip title="Passwort zurücksetzen">
-                    <IconButton size="small" onClick={() => setDialog({ kind: "reset", user: u })}>
+                    <IconButton
+                      size="small"
+                      aria-label={`Passwort von ${u.displayName} zurücksetzen`}
+                      onClick={() => setDialog({ kind: "reset", user: u })}
+                    >
                       <LockResetIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
@@ -144,6 +148,7 @@ export default function MembersPage({ me }: { me: Me }) {
                       <IconButton
                         size="small"
                         disabled={u.id === me.id}
+                        aria-label={`${u.displayName} deaktivieren`}
                         onClick={() => setDialog({ kind: "deactivate", user: u })}
                       >
                         <PersonOffIcon fontSize="small" />
@@ -156,6 +161,7 @@ export default function MembersPage({ me }: { me: Me }) {
                         size="small"
                         color="error"
                         disabled={u.id === me.id}
+                        aria-label={`${u.displayName} löschen`}
                         onClick={() => setDialog({ kind: "delete", user: u })}
                       >
                         <DeleteIcon fontSize="small" />
@@ -182,12 +188,17 @@ export default function MembersPage({ me }: { me: Me }) {
                     <TableCell sx={{ color: "text.secondary" }}>{u.username}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                       <Tooltip title="Reaktivieren">
-                        <IconButton size="small" onClick={() => setActive(u, true)}>
+                        <IconButton size="small" aria-label={`${u.displayName} reaktivieren`} onClick={() => setActive(u, true)}>
                           <RestoreIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Löschen">
-                        <IconButton size="small" color="error" onClick={() => setDialog({ kind: "delete", user: u })}>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label={`${u.displayName} löschen`}
+                          onClick={() => setDialog({ kind: "delete", user: u })}
+                        >
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
