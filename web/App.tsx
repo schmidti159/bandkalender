@@ -3,6 +3,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { useCallback, useEffect, useState } from "react";
 import type { Me } from "../shared/types";
 import { api, setUnauthorizedHandler } from "./api";
+import { type View, currentView, onViewChange, pushView, replaceView } from "./navigation";
 import { promptInstall } from "./install";
 import AppHeader from "./components/AppHeader";
 import ChangePasswordDialog from "./components/ChangePasswordDialog";
@@ -13,15 +14,30 @@ import LoginPage from "./pages/LoginPage";
 import MembersPage from "./pages/MembersPage";
 import StatsPage from "./pages/StatsPage";
 
-export type View = "calendar" | "members" | "stats";
 
 export default function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined); // undefined = still loading
-  const [view, setView] = useState<View>("calendar");
+  // The page comes from the address (/statistik, /mitglieder, otherwise the calendar), so back/forward work.
+  const [view, setView] = useState<View>(currentView);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [appName, setAppName] = useState(document.title);
+
+  useEffect(() => onViewChange(setView), []);
+
+  const navigate = useCallback((next: View) => {
+    pushView(next);
+    setView(next);
+  }, []);
+
+  // Members' page is for admins only: others land on the calendar (also with an old bookmark).
+  useEffect(() => {
+    if (me && view === "members" && !me.isAdmin) {
+      replaceView("calendar");
+      setView("calendar");
+    }
+  }, [me, view]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => setMe(null));
@@ -38,6 +54,7 @@ export default function App() {
   const logout = useCallback(async () => {
     await api.logout().catch(() => {});
     setMe(null);
+    replaceView("calendar");
     setView("calendar");
   }, []);
 
@@ -56,7 +73,7 @@ export default function App() {
         appName={appName}
         me={me}
         view={view}
-        onNavigate={setView}
+        onNavigate={navigate}
         onChangePassword={() => setPasswordOpen(true)}
         onSubscribe={() => setSubscribeOpen(true)}
         onInstall={() => {

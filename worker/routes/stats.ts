@@ -31,7 +31,8 @@ const MAX_RANGE_DAYS = 366 * 10;
 export function registerStatsRoutes(api: Hono<AppEnv>) {
   /**
    * Attendance per member over gigs whose local start date lies in [from, to] (inclusive). Cancelled gigs don't
-   * count. Each member's share is their attendances divided by everyone's attendances in the range.
+   * count. Each member's share is their attendances divided by the gigs with recorded attendance in the range
+   * (gigs still missing their attendance would otherwise lower everyone's share).
    */
   api.get("/stats/attendance", async (c) => {
     const from = c.req.query("from") ?? "";
@@ -79,7 +80,7 @@ export function registerStatsRoutes(api: Hono<AppEnv>) {
           displayName: u.display_name,
           former: u.deactivated_at !== null,
           count,
-          share: totalAttendances > 0 ? count / totalAttendances : 0,
+          share: recorded.size > 0 ? count / recorded.size : 0,
         };
       })
       // Former members only when they were at a gig in the range.

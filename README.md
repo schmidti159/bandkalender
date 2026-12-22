@@ -117,11 +117,12 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   attendance list, but their past attendance stays in the statistics. Reactivating restores the account; deleting
   removes the member together with their answers and attendance.
 - **Gigs and attendance:** events have an *Auftritt* switch (existing events with the category "Auftritt" were
-  switched on by migration 0004); gigs show a 🎤 in the calendar. From the gig's day on (so also on the evening
+  switched on by migration 0004). From the gig's day on (so also on the evening
   itself), admins can record who was there in the event's details (*Anwesenheit erfassen*, the first time
   preselected with everyone who said yes). "Not recorded yet" and "nobody was there" are different states.
   *Statistik* (user menu, all members) counts, for a chosen period (default: this year), each member's attendances
-  and their share of all attendances in the period. Gigs count by their local start date (Europe/Berlin), cancelled
+  and their share of the gigs in the period: attendances / gigs with recorded attendance (gigs still missing their
+  attendance don't lower anyone's share). Gigs count by their local start date (Europe/Berlin), cancelled
   gigs don't count, and gigs whose attendance is still missing are listed (linked for admins).
 - **Events** use iCalendar (RFC 5545) fields: summary, description, location, URL, start/end, all-day,
   status (confirmed/tentative/cancelled), categories, sequence. Every member may edit and delete events.
@@ -131,6 +132,9 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   icons are in [`public/icons/`](public/icons), generated from `favicon.svg` / `icon-maskable.svg` with
   `rsvg-convert`. There is no service worker, so the app needs a connection (as before). The installed app has no
   address bar, so direct links can only be shared from the browser.
+- **Pages and back button:** the statistics (`/statistik`) and the members' page (`/mitglieder`) have their own
+  addresses, so the browser's back/forward buttons switch between pages and a page survives a reload
+  ([`web/navigation.ts`](web/navigation.ts)). The Worker serves the app for every path it doesn't handle itself.
 - **Direct links:** while an event's details are open, the address bar shows its link (`/termin/<code>`), so it can
   be shared with the browser's own share/copy function. Opening the link (after logging in) shows the event. The
   code has 6 characters (lowercase letters and digits without look-alikes, about 890 million possibilities) and is
