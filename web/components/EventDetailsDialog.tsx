@@ -1,7 +1,9 @@
 import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import HelpIcon from "@mui/icons-material/Help";
+import GroupsIcon from "@mui/icons-material/Groups";
 import LinkIcon from "@mui/icons-material/Link";
+import MicExternalOnIcon from "@mui/icons-material/MicExternalOn";
 import PlaceIcon from "@mui/icons-material/Place";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import Alert from "@mui/material/Alert";
@@ -25,7 +27,8 @@ import { useEffect, useState } from "react";
 import type { CalendarEvent, Me, Member, RsvpStatus } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { eventUrl } from "../eventLink";
-import { RSVP_COLOR, RSVP_GROUP_LABEL, RSVP_LABEL, STATUS_LABEL, formatEventRange } from "../format";
+import { RSVP_COLOR, RSVP_GROUP_LABEL, RSVP_LABEL, STATUS_LABEL, canRecordAttendance, formatEventRange } from "../format";
+import AttendanceDialog from "./AttendanceDialog";
 import ConfirmDialog from "./ConfirmDialog";
 
 const RSVP_ICON = { yes: CheckCircleIcon, no: CancelIcon, maybe: HelpIcon };
@@ -58,6 +61,7 @@ export default function EventDetailsDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [attendanceOpen, setAttendanceOpen] = useState(false);
 
   const mine = event?.rsvps.find((r) => r.userId === me.id);
   useEffect(() => {
@@ -94,7 +98,10 @@ export default function EventDetailsDialog({
     }
   }
 
-  const answered = new Set(event.rsvps.map((r) => r.userId));
+  // Answers of former (deactivated) members are no longer shown.
+  const memberIds = new Set(members.map((m) => m.id));
+  const rsvps = event.rsvps.filter((r) => memberIds.has(r.userId));
+  const answered = new Set(rsvps.map((r) => r.userId));
   const pending = members.filter((m) => !answered.has(m.id));
   const commentChanged = mine !== undefined && (mine.comment ?? "") !== comment.trim();
 
@@ -116,6 +123,9 @@ export default function EventDetailsDialog({
             >
               {event.summary}
             </Box>
+            {event.isGig && (
+              <Chip size="small" icon={<MicExternalOnIcon />} label="Auftritt" color="secondary" variant="outlined" />
+            )}
             {event.status !== "CONFIRMED" && (
               <Chip
                 size="small"
@@ -158,6 +168,32 @@ export default function EventDetailsDialog({
                 </Stack>
               )}
             </Stack>
+
+            {canRecordAttendance(event) && (
+              <>
+                <Divider />
+                <Box>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5 }}>
+                    <GroupsIcon fontSize="small" color="action" />
+                    <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
+                      Anwesenheit{event.attendance ? ` (${event.attendance.length})` : ""}
+                    </Typography>
+                    {me.isAdmin && (
+                      <Button size="small" onClick={() => setAttendanceOpen(true)}>
+                        {event.attendance ? "Ändern" : "Anwesenheit erfassen"}
+                      </Button>
+                    )}
+                  </Stack>
+                  <Typography variant="body2" color={event.attendance ? undefined : "text.secondary"} sx={{ pl: 3.5 }}>
+                    {event.attendance === null
+                      ? "Noch nicht erfasst."
+                      : event.attendance.length === 0
+                        ? "Niemand."
+                        : event.attendance.map((a) => (a.former ? `${a.displayName} (ehemalig)` : a.displayName)).join(", ")}
+                  </Typography>
+                </Box>
+              </>
+            )}
 
             <Divider />
 
@@ -213,7 +249,7 @@ export default function EventDetailsDialog({
               </Typography>
               <Stack spacing={1.5}>
                 {RSVP_ORDER.map((s) => {
-                  const list = event.rsvps.filter((r) => r.status === s);
+                  const list = rsvps.filter((r) => r.status === s);
                   const Icon = RSVP_ICON[s];
                   return (
                     <Box key={s}>
@@ -281,6 +317,15 @@ export default function EventDetailsDialog({
         confirmLabel="Löschen"
         onClose={() => setConfirmDelete(false)}
         onConfirm={remove}
+      />
+      <AttendanceDialog
+        event={attendanceOpen ? event : null}
+        members={members}
+        onClose={() => setAttendanceOpen(false)}
+        onSaved={(updated) => {
+          setAttendanceOpen(false);
+          onChanged(updated);
+        }}
       />
     </>
   );

@@ -235,7 +235,8 @@ export default function CalendarPage({ me }: { me: Me }) {
         const cancelled = e.status === "CANCELLED";
         return {
           id: e.id,
-          title: (mine ? "" : "? ") + e.summary,
+          // "?" marks events I haven't answered, the microphone gigs; both show in every view.
+          title: (mine ? "" : "? ") + (e.isGig ? "🎤 " : "") + e.summary,
           start: e.start,
           end: e.end,
           allDay: e.allDay,

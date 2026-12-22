@@ -12,7 +12,7 @@ export function registerCalendarRoutes(app: Hono<AppEnv>) {
     const file = c.req.param("file");
     const match = /^([A-Za-z0-9_-]{20,})\.ics$/.exec(file);
     if (!match) return c.text("Not found", 404);
-    const user = await c.env.DB.prepare("SELECT id FROM users WHERE ics_token = ?").bind(match[1]).first<{ id: string }>();
+    const user = await c.env.DB.prepare("SELECT id FROM users WHERE ics_token = ? AND deactivated_at IS NULL").bind(match[1]).first<{ id: string }>();
     if (!user) return c.text("Not found", 404);
 
     const from = new Date(Date.now() - FEED_HISTORY_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

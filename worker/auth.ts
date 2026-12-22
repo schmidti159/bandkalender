@@ -51,7 +51,7 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const row = await c.env.DB.prepare(
     `SELECT u.*, s.expires_at AS session_expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ? AND s.expires_at > ?`,
+      WHERE s.token_hash = ? AND s.expires_at > ? AND u.deactivated_at IS NULL`,
   )
     .bind(hash, nowIso())
     .first<UserRow & { session_expires_at: string }>();

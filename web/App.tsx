@@ -11,8 +11,9 @@ import SubscribeDialog from "./components/SubscribeDialog";
 import CalendarPage from "./pages/CalendarPage";
 import LoginPage from "./pages/LoginPage";
 import MembersPage from "./pages/MembersPage";
+import StatsPage from "./pages/StatsPage";
 
-export type View = "calendar" | "members";
+export type View = "calendar" | "members" | "stats";
 
 export default function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined); // undefined = still loading
@@ -64,7 +65,14 @@ export default function App() {
         }}
         onLogout={logout}
       />
-      {!me.mustChangePassword && (view === "members" && me.isAdmin ? <MembersPage me={me} /> : <CalendarPage me={me} />)}
+      {!me.mustChangePassword &&
+        (view === "members" && me.isAdmin ? (
+          <MembersPage me={me} />
+        ) : view === "stats" ? (
+          <StatsPage me={me} />
+        ) : (
+          <CalendarPage me={me} />
+        ))}
       <ChangePasswordDialog
         open={passwordOpen || me.mustChangePassword}
         forced={me.mustChangePassword}

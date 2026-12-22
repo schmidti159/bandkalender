@@ -8,6 +8,7 @@ import { registerAuthRoutes } from "./routes/auth";
 import { registerCalendarRoutes } from "./routes/calendar";
 import { registerEventRoutes } from "./routes/events";
 import { registerMeRoutes } from "./routes/me";
+import { registerStatsRoutes } from "./routes/stats";
 import { redirectToPublicUrl } from "./redirect";
 import { ValidationError } from "./validate";
 import { bumpVersionOnChange, currentVersion } from "./version";
@@ -27,6 +28,7 @@ api.use(bumpVersionOnChange);
 api.get("/version", async (c) => c.json({ version: await currentVersion(c.env.DB) }));
 registerMeRoutes(api);
 registerEventRoutes(api);
+registerStatsRoutes(api);
 registerAdminRoutes(api);
 api.notFound((c) => c.json({ error: "Nicht gefunden." }, 404));
 

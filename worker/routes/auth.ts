@@ -38,7 +38,8 @@ export function registerAuthRoutes(api: Hono<AppEnv>) {
           iterations: user.password_iterations,
         }
       : DUMMY_RECORD;
-    const ok = (await verifyPassword(password, record)) && user !== null;
+    // Former (deactivated) members get the same answer as a wrong password.
+    const ok = (await verifyPassword(password, record)) && user !== null && user.deactivated_at === null;
     if (!ok || !user) {
       await recordFailure(db, key);
       return c.json({ error: LOGIN_FAILED }, 401);

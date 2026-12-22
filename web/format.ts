@@ -35,3 +35,11 @@ export function isUpcoming(event: Pick<CalendarEvent, "end" | "allDay">): boolea
   // All-day events have an exclusive end date: an event ending "tomorrow" is still running today.
   return event.allDay ? dayjs(event.end).isAfter(dayjs(), "day") : dayjs(event.end).isAfter(dayjs());
 }
+
+/**
+ * True for gigs whose attendance can be recorded: not cancelled and the gig's day has come (today or earlier), so
+ * it works on the evening itself. Dates are compared in the browser's time zone (the band's).
+ */
+export function canRecordAttendance(event: Pick<CalendarEvent, "isGig" | "status" | "start">): boolean {
+  return event.isGig && event.status !== "CANCELLED" && !dayjs(event.start).isAfter(dayjs(), "day");
+}

@@ -3,6 +3,7 @@
 A small calendar for a band: members log in with username + password, see rehearsals and gigs in a calendar,
 anyone can create events, and everyone answers each event with **Zusage / Vielleicht / Absage**.
 Every member can subscribe to the calendar in Google/Apple/Outlook via a personal ICS link.
+For gigs, admins record who was actually there, and a statistics page sums up attendance per member over any period.
 The UI is German.
 
 **Stack:** one Cloudflare Worker ([Hono](https://hono.dev)) serving a React + MUI + FullCalendar app,
@@ -111,7 +112,17 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   working. For this the Worker runs before the static files (except the hashed `/assets/*`) and hands everything it
   doesn't handle itself to the assets.
 - **Accounts:** only admins create accounts (no self sign-up). New or reset passwords must be changed on the
-  next login.
+  next login. Members who leave the band are best *deactivated* (Mitglieder → person icon) instead of deleted: they
+  are logged out, can't log in, their calendar feed stops working and they no longer appear in answers or the
+  attendance list, but their past attendance stays in the statistics. Reactivating restores the account; deleting
+  removes the member together with their answers and attendance.
+- **Gigs and attendance:** events have an *Auftritt* switch (existing events with the category "Auftritt" were
+  switched on by migration 0004); gigs show a 🎤 in the calendar. From the gig's day on (so also on the evening
+  itself), admins can record who was there in the event's details (*Anwesenheit erfassen*, the first time
+  preselected with everyone who said yes). "Not recorded yet" and "nobody was there" are different states.
+  *Statistik* (user menu, all members) counts, for a chosen period (default: this year), each member's attendances
+  and their share of all attendances in the period. Gigs count by their local start date (Europe/Berlin), cancelled
+  gigs don't count, and gigs whose attendance is still missing are listed (linked for admins).
 - **Events** use iCalendar (RFC 5545) fields: summary, description, location, URL, start/end, all-day,
   status (confirmed/tentative/cancelled), categories, sequence. Every member may edit and delete events.
 - **Install as an app:** user menu → *Als App installieren* (shown when not already installed). Chrome, Edge and

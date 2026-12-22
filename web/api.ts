@@ -1,6 +1,7 @@
 // Small fetch wrapper for the JSON API.
 import type {
   AdminUser,
+  AttendanceStats,
   CalendarEvent,
   EventInput,
   Me,
@@ -70,12 +71,20 @@ export const api = {
   deleteEvent: (id: string) => request<{ ok: true }>("DELETE", `/events/${id}`),
   rsvp: (id: string, status: RsvpStatus, comment: string | null) =>
     request<CalendarEvent>("PUT", `/events/${id}/rsvp`, { status, comment }),
+  /** Admins only: who was at the gig (replaces the previous list). */
+  setAttendance: (id: string, userIds: string[]) =>
+    request<CalendarEvent>("PUT", `/events/${id}/attendance`, { userIds }),
+  /** Attendance per member for gigs whose local date lies in [from, to] (YYYY-MM-DD, inclusive). */
+  attendanceStats: (from: string, to: string) =>
+    request<AttendanceStats>("GET", `/stats/attendance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
 
   adminUsers: () => request<AdminUser[]>("GET", "/admin/users"),
   adminCreateUser: (input: { username: string; displayName: string; password: string; isAdmin: boolean }) =>
     request<AdminUser>("POST", "/admin/users", input),
   adminUpdateUser: (id: string, input: { displayName?: string; isAdmin?: boolean }) =>
     request<AdminUser>("PATCH", `/admin/users/${id}`, input),
+  /** Deactivate (former member: no login, kept in the statistics) or reactivate a member. */
+  setUserActive: (id: string, active: boolean) => request<AdminUser>("PATCH", `/admin/users/${id}`, { active }),
   adminResetPassword: (id: string, password: string) =>
     request<{ ok: true }>("POST", `/admin/users/${id}/password`, { password }),
   adminDeleteUser: (id: string) => request<{ ok: true }>("DELETE", `/admin/users/${id}`),
