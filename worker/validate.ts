@@ -64,7 +64,7 @@ export function rsvpStatus(body: Body): RsvpStatus {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function isValidDate(value: string): boolean {
+export function isValidDate(value: string): boolean {
   if (!DATE_RE.test(value)) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
@@ -80,6 +80,7 @@ export interface NormalizedEvent {
   allDay: boolean;
   status: EventStatus;
   categories: string[];
+  isGig: boolean;
 }
 
 export function eventInput(raw: unknown): NormalizedEvent {
@@ -138,5 +139,8 @@ export function eventInput(raw: unknown): NormalizedEvent {
     }
   }
 
-  return { summary, description, location, url, start, end, allDay, status, categories };
+  if (body.isGig !== undefined && typeof body.isGig !== "boolean") throw new ValidationError("Auftritt ist ungültig.");
+  const isGig = body.isGig === true;
+
+  return { summary, description, location, url, start, end, allDay, status, categories, isGig };
 }

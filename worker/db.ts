@@ -1,5 +1,5 @@
 // Row types and mapping helpers for D1.
-import type { AdminUser, CalendarEvent, EventStatus, Me, Member, Rsvp, RsvpStatus } from "../shared/types";
+import type { AdminUser, AttendanceEntry, CalendarEvent, EventStatus, Me, Member, Rsvp, RsvpStatus } from "../shared/types";
 
 export interface UserRow {
   id: string;
@@ -13,6 +13,7 @@ export interface UserRow {
   must_change_password: number;
   ics_token: string;
   created_at: string;
+  deactivated_at: string | null;
 }
 
 export interface EventRow {
@@ -28,10 +29,19 @@ export interface EventRow {
   time_zone: string;
   status: EventStatus;
   categories: string;
+  is_gig: number;
+  attendance_recorded_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
   sequence: number;
+}
+
+interface AttendanceRow {
+  event_id: string;
+  user_id: string;
+  display_name: string;
+  deactivated_at: string | null;
 }
 
 interface RsvpRow {
@@ -64,6 +74,7 @@ export function toAdminUser(u: UserRow): AdminUser {
     isAdmin: u.is_admin === 1,
     mustChangePassword: u.must_change_password === 1,
     createdAt: u.created_at,
+    active: u.deactivated_at === null,
   };
 }
 
@@ -76,7 +87,7 @@ function parseCategories(raw: string): string[] {
   }
 }
 
-function toEvent(row: EventRow, rsvps: Rsvp[]): CalendarEvent {
+function toEvent(row: EventRow, rsvps: Rsvp[], attendance: AttendanceEntry[]): CalendarEvent {
   return {
     id: row.id,
     code: row.code,
@@ -90,6 +101,8 @@ function toEvent(row: EventRow, rsvps: Rsvp[]): CalendarEvent {
     timeZone: row.time_zone,
     status: row.status,
     categories: parseCategories(row.categories),
+    isGig: row.is_gig === 1,
+    attendance: row.attendance_recorded_at === null ? null : attendance,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -122,24 +135,41 @@ export async function loadEvents(
     params.push(opts.to);
   }
   const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const [events, rsvps] = await db.batch([
+  const [events, rsvps, attendance] = await db.batch([
     db.prepare(`SELECT * FROM events ${clause} ORDER BY start_at`).bind(...params),
     db
       .prepare(`SELECT * FROM rsvps WHERE event_id IN (SELECT id FROM events ${clause})`)
       .bind(...params),
+    db
+      .prepare(
+        `SELECT a.event_id, a.user_id, u.display_name, u.deactivated_at
+           FROM attendance a JOIN users u ON u.id = a.user_id
+          WHERE a.event_id IN (SELECT id FROM events ${clause})
+          ORDER BY u.display_name COLLATE NOCASE`,
+      )
+      .bind(...params),
   ]);
-  const byEvent = new Map<string, Rsvp[]>();
+  const rsvpsByEvent = new Map<string, Rsvp[]>();
   for (const r of (rsvps!.results ?? []) as unknown as RsvpRow[]) {
-    const list = byEvent.get(r.event_id) ?? [];
+    const list = rsvpsByEvent.get(r.event_id) ?? [];
     list.push({ userId: r.user_id, status: r.status, comment: r.comment, updatedAt: r.updated_at });
-    byEvent.set(r.event_id, list);
+    rsvpsByEvent.set(r.event_id, list);
   }
-  return ((events!.results ?? []) as unknown as EventRow[]).map((e) => toEvent(e, byEvent.get(e.id) ?? []));
+  const attendanceByEvent = new Map<string, AttendanceEntry[]>();
+  for (const a of (attendance!.results ?? []) as unknown as AttendanceRow[]) {
+    const list = attendanceByEvent.get(a.event_id) ?? [];
+    list.push({ userId: a.user_id, displayName: a.display_name, former: a.deactivated_at !== null });
+    attendanceByEvent.set(a.event_id, list);
+  }
+  return ((events!.results ?? []) as unknown as EventRow[]).map((e) =>
+    toEvent(e, rsvpsByEvent.get(e.id) ?? [], attendanceByEvent.get(e.id) ?? []),
+  );
 }
 
+/** Active members (former, deactivated members are left out). */
 export async function listMembers(db: D1Database): Promise<Member[]> {
   const { results } = await db
-    .prepare("SELECT id, username, display_name FROM users ORDER BY display_name COLLATE NOCASE")
+    .prepare("SELECT id, username, display_name FROM users WHERE deactivated_at IS NULL ORDER BY display_name COLLATE NOCASE")
     .all<Pick<UserRow, "id" | "username" | "display_name">>();
   return results.map(toMember);
 }

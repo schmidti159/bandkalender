@@ -45,6 +45,7 @@ interface Fields {
   url: string;
   description: string;
   categories: string[];
+  isGig: boolean;
 }
 
 function initialFields(state: EventFormState): Fields {
@@ -59,6 +60,7 @@ function initialFields(state: EventFormState): Fields {
       url: "",
       description: "",
       categories: [],
+      isGig: false,
     };
   }
   const e = state.event;
@@ -72,6 +74,7 @@ function initialFields(state: EventFormState): Fields {
     url: e.url ?? "",
     description: e.description ?? "",
     categories: e.categories,
+    isGig: e.isGig,
   };
 }
 
@@ -86,6 +89,7 @@ function toInput(f: Fields): EventInput {
     url: f.url || null,
     description: f.description || null,
     categories: f.categories,
+    isGig: f.isGig,
   };
 }
 
@@ -159,10 +163,16 @@ export default function EventFormDialog({ state, knownCategories, onClose, onSav
               autoFocus={state?.mode === "create"}
               slotProps={{ htmlInput: { maxLength: 200 } }}
             />
-            <FormControlLabel
-              control={<Switch checked={fields.allDay} onChange={(e) => set({ allDay: e.target.checked })} />}
-              label="Ganztägig"
-            />
+            <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
+              <FormControlLabel
+                control={<Switch checked={fields.isGig} onChange={(e) => set({ isGig: e.target.checked })} />}
+                label="Auftritt"
+              />
+              <FormControlLabel
+                control={<Switch checked={fields.allDay} onChange={(e) => set({ allDay: e.target.checked })} />}
+                label="Ganztägig"
+              />
+            </Stack>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               {fields.allDay ? (
                 <>
@@ -229,7 +239,7 @@ export default function EventFormDialog({ state, knownCategories, onClose, onSav
               value={fields.categories}
               onChange={(_, value) => set({ categories: value.map((v) => v.trim()).filter(Boolean) })}
               renderInput={(params) => (
-                <TextField {...params} label="Kategorien" helperText="Optional, z. B. Auftritt, Studio – mit Enter bestätigen" />
+                <TextField {...params} label="Kategorien" helperText="Optional, z. B. Studio, Festival – mit Enter bestätigen" />
               )}
             />
           </Stack>

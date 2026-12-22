@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
-import type { AppEnv } from "../auth";
+import { type AppEnv, requireAdmin } from "../auth";
 import { eventCode } from "../crypto";
+import { localStartDate, today } from "../dates";
 import { loadEvents, nowIso } from "../db";
 import { ValidationError, asObject, eventInput, optionalString, rsvpStatus, type NormalizedEvent } from "../validate";
 
@@ -14,8 +15,8 @@ function insertEvent(db: D1Database, id: string, code: string, e: NormalizedEven
   return db
     .prepare(
       `INSERT INTO events (id, code, summary, description, location, url, start_at, end_at, all_day, status,
-                           categories, created_by, created_at, updated_at, sequence)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+                           categories, is_gig, created_by, created_at, updated_at, sequence)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
     )
     .bind(
       id,
@@ -29,6 +30,7 @@ function insertEvent(db: D1Database, id: string, code: string, e: NormalizedEven
       e.allDay ? 1 : 0,
       e.status,
       JSON.stringify(e.categories),
+      e.isGig ? 1 : 0,
       userId,
       now,
       now,
@@ -96,6 +98,7 @@ export function registerEventRoutes(api: Hono<AppEnv>) {
         url: source.url,
         status: source.status,
         categories: source.categories,
+        isGig: source.isGig,
         allDay: source.allDay,
         start,
         end,
@@ -111,7 +114,7 @@ export function registerEventRoutes(api: Hono<AppEnv>) {
     const e = eventInput(await c.req.json());
     const result = await c.env.DB.prepare(
       `UPDATE events SET summary = ?, description = ?, location = ?, url = ?, start_at = ?, end_at = ?, all_day = ?,
-                         status = ?, categories = ?, updated_at = ?, sequence = sequence + 1
+                         status = ?, categories = ?, is_gig = ?, updated_at = ?, sequence = sequence + 1
         WHERE id = ?`,
     )
       .bind(
@@ -124,6 +127,7 @@ export function registerEventRoutes(api: Hono<AppEnv>) {
         e.allDay ? 1 : 0,
         e.status,
         JSON.stringify(e.categories),
+        e.isGig ? 1 : 0,
         nowIso(),
         id,
       )
@@ -137,6 +141,51 @@ export function registerEventRoutes(api: Hono<AppEnv>) {
     const result = await c.env.DB.prepare("DELETE FROM events WHERE id = ?").bind(c.req.param("id")).run();
     if (result.meta.changes === 0) return c.json({ error: "Termin nicht gefunden." }, 404);
     return c.json({ ok: true });
+  });
+
+  /**
+   * Records who was at a gig (admins only), replacing the previous list. Possible from the gig's local date on, so
+   * it can be done on the evening itself. An empty list is valid: it means nobody was there.
+   */
+  api.put("/events/:id/attendance", requireAdmin, async (c) => {
+    const id = c.req.param("id");
+    const body = asObject(await c.req.json());
+    const userIds = body.userIds;
+    if (!Array.isArray(userIds) || userIds.some((u) => typeof u !== "string") || userIds.length > 200) {
+      throw new ValidationError("Die Liste der Anwesenden ist ungültig.");
+    }
+    const present = [...new Set(userIds as string[])];
+    const [event] = await loadEvents(c.env.DB, { id });
+    if (!event) return c.json({ error: "Termin nicht gefunden." }, 404);
+    if (!event.isGig) throw new ValidationError("Anwesenheit gibt es nur bei Auftritten.");
+    if (event.status === "CANCELLED") throw new ValidationError("Der Auftritt ist abgesagt.");
+    if (localStartDate(event) > today(event.timeZone)) {
+      throw new ValidationError("Die Anwesenheit kann erst ab dem Tag des Auftritts erfasst werden.");
+    }
+    if (present.length > 0) {
+      const known = await c.env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM users WHERE id IN (SELECT value FROM json_each(?))`,
+      )
+        .bind(JSON.stringify(present))
+        .first<{ n: number }>();
+      if ((known?.n ?? 0) !== present.length) throw new ValidationError("Unbekanntes Mitglied in der Liste.");
+    }
+    const now = nowIso();
+    const recordedBy = c.get("user").id;
+    await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM attendance WHERE event_id = ?").bind(id),
+      ...present.map((userId) =>
+        c.env.DB.prepare("INSERT INTO attendance (event_id, user_id, recorded_by, recorded_at) VALUES (?, ?, ?, ?)").bind(
+          id,
+          userId,
+          recordedBy,
+          now,
+        ),
+      ),
+      c.env.DB.prepare("UPDATE events SET attendance_recorded_at = ? WHERE id = ?").bind(now, id),
+    ]);
+    const [updated] = await loadEvents(c.env.DB, { id });
+    return c.json(updated);
   });
 
   // Always writes the caller's own RSVP — there is no way to answer for someone else.

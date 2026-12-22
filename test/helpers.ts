@@ -6,7 +6,9 @@ import { nowIso } from "../worker/db";
 export async function resetDb() {
   await env.DB.batch(
     [
-      ...["rsvps", "events", "sessions", "login_attempts", "users"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+      ...["attendance", "rsvps", "events", "sessions", "login_attempts", "users"].map((t) =>
+        env.DB.prepare(`DELETE FROM ${t}`),
+      ),
       env.DB.prepare("UPDATE app_state SET value = 0 WHERE key = 'version'"),
     ],
   );

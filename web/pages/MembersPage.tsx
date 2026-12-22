@@ -1,6 +1,8 @@
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
+import PersonOffIcon from "@mui/icons-material/PersonOff";
+import RestoreIcon from "@mui/icons-material/Restore";
 import LockResetIcon from "@mui/icons-material/LockReset";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import Alert from "@mui/material/Alert";
@@ -40,7 +42,8 @@ type DialogState =
   | { kind: "create" }
   | { kind: "edit"; user: AdminUser }
   | { kind: "reset"; user: AdminUser }
-  | { kind: "delete"; user: AdminUser };
+  | { kind: "delete"; user: AdminUser }
+  | { kind: "deactivate"; user: AdminUser };
 
 export default function MembersPage({ me }: { me: Me }) {
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -56,6 +59,21 @@ export default function MembersPage({ me }: { me: Me }) {
     }
   }, []);
   useEffect(() => void reload(), [reload]);
+
+  async function setActive(user: AdminUser, active: boolean) {
+    try {
+      await api.setUserActive(user.id, active);
+      setNotice(active ? `${user.displayName} ist wieder aktiv.` : `${user.displayName} ist jetzt ehemaliges Mitglied.`);
+      await reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setDialog(null);
+    }
+  }
+
+  const active = users.filter((u) => u.active);
+  const former = users.filter((u) => !u.active);
 
   async function remove(user: AdminUser) {
     try {
@@ -100,7 +118,7 @@ export default function MembersPage({ me }: { me: Me }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {users.map((u) => (
+            {active.map((u) => (
               <TableRow key={u.id}>
                 <TableCell>{u.displayName}</TableCell>
                 <TableCell>{u.username}</TableCell>
@@ -121,6 +139,17 @@ export default function MembersPage({ me }: { me: Me }) {
                       <LockResetIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
+                  <Tooltip title={u.id === me.id ? "Du kannst dich nicht selbst deaktivieren" : "Deaktivieren (ehemaliges Mitglied)"}>
+                    <span>
+                      <IconButton
+                        size="small"
+                        disabled={u.id === me.id}
+                        onClick={() => setDialog({ kind: "deactivate", user: u })}
+                      >
+                        <PersonOffIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
                   <Tooltip title={u.id === me.id ? "Du kannst dich nicht selbst löschen" : "Löschen"}>
                     <span>
                       <IconButton
@@ -139,7 +168,42 @@ export default function MembersPage({ me }: { me: Me }) {
           </TableBody>
         </Table>
       </Paper>
+      {former.length > 0 && (
+        <>
+          <Typography variant="h6" component="h2" sx={{ mt: 3, mb: 1 }}>
+            Ehemalige
+          </Typography>
+          <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+            <Table size="small" aria-label="Ehemalige Mitglieder">
+              <TableBody>
+                {former.map((u) => (
+                  <TableRow key={u.id}>
+                    <TableCell sx={{ color: "text.secondary" }}>{u.displayName}</TableCell>
+                    <TableCell sx={{ color: "text.secondary" }}>{u.username}</TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                      <Tooltip title="Reaktivieren">
+                        <IconButton size="small" onClick={() => setActive(u, true)}>
+                          <RestoreIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Löschen">
+                        <IconButton size="small" color="error" onClick={() => setDialog({ kind: "delete", user: u })}>
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Paper>
+        </>
+      )}
       <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+        Wer die Band verlässt, wird am besten deaktiviert statt gelöscht: Das Konto ist dann gesperrt, die Anwesenheiten
+        bleiben aber in der Statistik.
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
         Neue Mitglieder und zurückgesetzte Passwörter bekommen ein Startpasswort, das beim ersten Anmelden geändert werden
         muss. Gib es dem Mitglied persönlich weiter.
       </Typography>
@@ -187,12 +251,24 @@ export default function MembersPage({ me }: { me: Me }) {
         title="Mitglied löschen?"
         text={
           dialog?.kind === "delete"
-            ? `${dialog.user.displayName} wird mit allen Rückmeldungen gelöscht. Termine, die das Mitglied angelegt hat, bleiben erhalten.`
+            ? `${dialog.user.displayName} wird mit allen Rückmeldungen und Anwesenheiten gelöscht und fällt damit aus der Statistik. Termine, die das Mitglied angelegt hat, bleiben erhalten. Um nur den Zugang zu sperren, deaktiviere das Mitglied stattdessen.`
             : ""
         }
         confirmLabel="Löschen"
         onClose={() => setDialog(null)}
         onConfirm={() => (dialog?.kind === "delete" ? remove(dialog.user) : undefined)}
+      />
+      <ConfirmDialog
+        open={dialog?.kind === "deactivate"}
+        title="Mitglied deaktivieren?"
+        text={
+          dialog?.kind === "deactivate"
+            ? `${dialog.user.displayName} wird abgemeldet, kann sich nicht mehr anmelden und erscheint nicht mehr bei Rückmeldungen. Bisherige Anwesenheiten bleiben in der Statistik. Du kannst das Mitglied jederzeit reaktivieren.`
+            : ""
+        }
+        confirmLabel="Deaktivieren"
+        onClose={() => setDialog(null)}
+        onConfirm={() => (dialog?.kind === "deactivate" ? setActive(dialog.user, false) : undefined)}
       />
     </Container>
   );

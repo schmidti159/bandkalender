@@ -1,6 +1,7 @@
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import GroupIcon from "@mui/icons-material/Group";
+import InsightsIcon from "@mui/icons-material/Insights";
 import InstallMobileIcon from "@mui/icons-material/InstallMobile";
 import KeyIcon from "@mui/icons-material/Key";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -78,6 +79,14 @@ export default function AppHeader({
                 <CalendarMonthIcon fontSize="small" />
               </ListItemIcon>
               Kalender
+            </MenuItem>
+          )}
+          {view !== "stats" && (
+            <MenuItem onClick={pick(() => onNavigate("stats"))}>
+              <ListItemIcon>
+                <InsightsIcon fontSize="small" />
+              </ListItemIcon>
+              Statistik
             </MenuItem>
           )}
           {me.isAdmin && view !== "members" && (

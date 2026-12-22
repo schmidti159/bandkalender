@@ -26,6 +26,16 @@ export interface AdminUser extends Member {
   isAdmin: boolean;
   mustChangePassword: boolean;
   createdAt: string;
+  /** False for former members: they can't log in and don't appear in member lists, but stay in the statistics. */
+  active: boolean;
+}
+
+/** A member who was at a gig. */
+export interface AttendanceEntry {
+  userId: string;
+  displayName: string;
+  /** Deactivated (former) member. */
+  former: boolean;
 }
 
 export interface Rsvp {
@@ -54,6 +64,10 @@ export interface CalendarEvent {
   timeZone: string;
   status: EventStatus;
   categories: string[];
+  /** A gig (Auftritt): attendance can be recorded and counts in the statistics. */
+  isGig: boolean;
+  /** Who was at the gig; null while attendance hasn't been recorded (which is not "nobody was there"). */
+  attendance: AttendanceEntry[] | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -72,6 +86,32 @@ export interface EventInput {
   allDay: boolean;
   status?: EventStatus;
   categories?: string[];
+  isGig?: boolean;
+}
+
+/** Attendance statistics for gigs whose local start date lies in [from, to] (both inclusive, YYYY-MM-DD). */
+export interface AttendanceStats {
+  from: string;
+  to: string;
+  /** Gigs in the range (cancelled ones excluded). */
+  gigs: number;
+  /** Of those, gigs whose attendance has been recorded. */
+  recordedGigs: number;
+  /** Sum of all members' attendances: the denominator of each share. */
+  totalAttendances: number;
+  /** Active members (also with 0) and former members with at least one attendance, most attendances first. */
+  members: AttendanceStatsMember[];
+  /** Gigs in the range whose attendance hasn't been recorded yet. */
+  unrecorded: Pick<CalendarEvent, "id" | "code" | "summary" | "start" | "allDay">[];
+}
+
+export interface AttendanceStatsMember {
+  userId: string;
+  displayName: string;
+  former: boolean;
+  count: number;
+  /** count / totalAttendances (0 when there are none). */
+  share: number;
 }
 
 export interface ApiError {

@@ -23,6 +23,8 @@ function event(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
     timeZone: "Europe/Berlin",
     status: "CONFIRMED",
     categories: ["Gig", "Club"],
+    isGig: true,
+    attendance: null,
     createdBy: members[0]!.id,
     createdAt: "2026-11-01T10:00:00.000Z",
     updatedAt: "2026-11-02T10:00:00.000Z",
