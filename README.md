@@ -121,8 +121,9 @@ Checks: `pnpm typecheck`, `pnpm test` (API + ICS tests in the Workers runtime), 
   itself), admins can record who was there in the event's details (*Anwesenheit erfassen*, the first time
   preselected with everyone who said yes while nobody is recorded). "Not recorded yet" and "nobody was there" are
   different states.
-  *Statistik* (user menu, all members) counts, for a chosen period (default: this year), each member's attendances
-  and their share of the gigs in the period: attendances / gigs with recorded attendance (gigs still missing their
+  *Statistik* (user menu, all members) shows, for a chosen period (default: this year), a table of members × gigs
+  (green check: there, red cross: not there, "–": not recorded yet) with each member's attendances and their share
+  of the gigs in the period: attendances / gigs with recorded attendance (gigs still missing their
   attendance don't lower anyone's share). Gigs count by their local start date (Europe/Berlin), cancelled
   gigs don't count, and gigs whose attendance is still missing are listed (linked for admins).
 - **Events** use iCalendar (RFC 5545) fields: summary, description, location, URL, start/end, all-day,

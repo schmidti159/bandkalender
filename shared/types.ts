@@ -93,16 +93,19 @@ export interface EventInput {
 export interface AttendanceStats {
   from: string;
   to: string;
-  /** Gigs in the range (cancelled ones excluded). */
-  gigs: number;
+  /** Gigs in the range (cancelled ones excluded), in order of time. */
+  gigs: AttendanceStatsGig[];
   /** Of those, gigs whose attendance has been recorded. */
   recordedGigs: number;
   /** Sum of all members' attendances. */
   totalAttendances: number;
   /** Active members (also with 0) and former members with at least one attendance, most attendances first. */
   members: AttendanceStatsMember[];
-  /** Gigs in the range whose attendance hasn't been recorded yet. */
-  unrecorded: Pick<CalendarEvent, "id" | "code" | "summary" | "start" | "allDay">[];
+}
+
+export interface AttendanceStatsGig extends Pick<CalendarEvent, "id" | "code" | "summary" | "start" | "allDay"> {
+  /** Who was there; null while attendance hasn't been recorded. */
+  attendees: string[] | null;
 }
 
 export interface AttendanceStatsMember {

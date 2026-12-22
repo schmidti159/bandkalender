@@ -135,7 +135,13 @@ describe("attendance statistics", () => {
 
     const member = await login("bert");
     const year = await stats(member, "2026-01-01", "2026-12-31");
-    expect(year).toMatchObject({ gigs: 3, recordedGigs: 2, totalAttendances: 3 });
+    expect(year).toMatchObject({ recordedGigs: 2, totalAttendances: 3 });
+    // Per gig, in order of time: who was there, null while not recorded.
+    expect(year.gigs.map((g) => [g.id, g.attendees?.sort() ?? null])).toEqual([
+      [afterMidnight.id, [anna.id, bert.id].sort()],
+      [summer.id, [anna.id]],
+      [unrecorded.id, null],
+    ]);
     expect(year.members.map((m) => [m.displayName, m.count])).toEqual([
       ["Anna", 2],
       ["Bert", 1],
@@ -143,10 +149,10 @@ describe("attendance statistics", () => {
     ]);
     // Share = attendances / recorded gigs (2): the unrecorded gig doesn't lower it.
     expect(year.members.map((m) => m.share)).toEqual([1, 0.5, 0]);
-    expect(year.unrecorded.map((g) => g.id)).toEqual([unrecorded.id]);
 
     const lastYear = await stats(member, "2025-01-01", "2025-12-31");
-    expect(lastYear).toMatchObject({ gigs: 1, recordedGigs: 1, totalAttendances: 3 });
+    expect(lastYear).toMatchObject({ recordedGigs: 1, totalAttendances: 3 });
+    expect(lastYear.gigs.map((g) => g.id)).toEqual([newYearsEve.id]);
   });
 
   it("keeps former members in the statistics while they were at a gig in the range", async () => {

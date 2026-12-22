@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { AttendanceStats, AttendanceStatsMember } from "../../shared/types";
+import type { AttendanceStats, AttendanceStatsGig, AttendanceStatsMember } from "../../shared/types";
 import type { AppEnv } from "../auth";
 import { addDays, DEFAULT_TIME_ZONE, localStartDate } from "../dates";
 import { ValidationError, isValidDate } from "../validate";
@@ -67,8 +67,11 @@ export function registerStatsRoutes(api: Hono<AppEnv>) {
     const recorded = new Set(gigs.filter((g) => g.attendance_recorded_at !== null).map((g) => g.id));
 
     const counts = new Map<string, number>();
+    const attendees = new Map<string, string[]>();
     for (const row of (countResult!.results ?? []) as unknown as CountRow[]) {
-      if (recorded.has(row.event_id)) counts.set(row.user_id, (counts.get(row.user_id) ?? 0) + 1);
+      if (!recorded.has(row.event_id)) continue;
+      counts.set(row.user_id, (counts.get(row.user_id) ?? 0) + 1);
+      attendees.set(row.event_id, [...(attendees.get(row.event_id) ?? []), row.user_id]);
     }
     const totalAttendances = [...counts.values()].reduce((sum, n) => sum + n, 0);
 
@@ -91,13 +94,19 @@ export function registerStatsRoutes(api: Hono<AppEnv>) {
     const stats: AttendanceStats = {
       from,
       to,
-      gigs: gigs.length,
+      gigs: gigs.map(
+        (g): AttendanceStatsGig => ({
+          id: g.id,
+          code: g.code,
+          summary: g.summary,
+          start: g.start_at,
+          allDay: g.all_day === 1,
+          attendees: recorded.has(g.id) ? (attendees.get(g.id) ?? []) : null,
+        }),
+      ),
       recordedGigs: recorded.size,
       totalAttendances,
       members,
-      unrecorded: gigs
-        .filter((g) => !recorded.has(g.id))
-        .map((g) => ({ id: g.id, code: g.code, summary: g.summary, start: g.start_at, allDay: g.all_day === 1 })),
     };
     return c.json(stats);
   });

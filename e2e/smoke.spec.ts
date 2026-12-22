@@ -107,7 +107,9 @@ test("record attendance at today's gig and see it in the statistics", async ({ p
   const table = page.getByRole("table", { name: "Anwesenheit pro Mitglied" });
   const adminRow = table.getByRole("row").filter({ has: page.getByRole("cell", { name: "Admin", exact: true }) });
   await expect(adminRow).toBeVisible();
-  expect(Number(await adminRow.getByRole("cell").nth(1).textContent())).toBeGreaterThanOrEqual(1);
+  // One column per gig: the new gig is in the table, with a check (present) in Admin's row.
+  await expect(table.getByRole("columnheader", { name: title.slice(0, 10) }).first()).toBeVisible();
+  await expect(adminRow.getByLabel("anwesend", { exact: true }).first()).toBeVisible();
 
   // The members' page too; the browser's back button returns to the statistics and then to the calendar.
   await page.getByRole("button", { name: "Benutzermenü" }).click();
