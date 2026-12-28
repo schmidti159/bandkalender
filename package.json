@@ -32,26 +32,26 @@
     "@fullcalendar/react": "7.2.0",
     "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
-    "@mui/x-date-pickers": "9.19.0",
+    "@mui/x-date-pickers": "9.20.0",
     "dayjs": "1.11.23",
-    "hono": "5.0.3",
+    "hono": "5.0.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "temporal-polyfill": "1.0.9"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.2.0",
-    "@cloudflare/vitest-plugin": "1.13.0",
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
-    "cf": "1.1.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "cf": "1.4.0",
     "ical.js": "2.2.1",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   }
 }
